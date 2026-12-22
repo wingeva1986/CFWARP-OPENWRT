@@ -7,7 +7,7 @@ REPOSITORY="BAzeRlok/CFWARP-OPENWRT"
 RELEASE_TAG="v4.2.0"
 RELEASE_URL="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"
 LUCI_PACKAGE="luci-app-warp-4.2.0-r3.apk"
-I18N_PACKAGE="luci-i18n-warp-ru-4.2.0.apk"
+I18N_PACKAGE="luci-i18n-warp-zh-cn-4.2.0.apk"
 SNI_SET="${WARP_SNI+x}"
 NODE_COUNTRIES_SET="${WARP_NODE_COUNTRIES+x}"
 NODES_SET="${WARP_NODES+x}"
@@ -22,7 +22,7 @@ EXCLUDE_NODES="${WARP_EXCLUDE_NODES:-}"
 UPSTREAM_INTERFACE="${WARP_UPSTREAM_INTERFACE:-}"
 
 die() {
-	printf 'Ошибка: %s\n' "$*" >&2
+	printf '错误：%s\n' "$*" >&2
 	exit 1
 }
 
@@ -36,21 +36,21 @@ download() {
 	elif command -v uclient-fetch >/dev/null 2>&1; then
 		uclient-fetch -O "$destination" "$url"
 	else
-		die 'не найден curl, wget или uclient-fetch'
+		die '未找到 curl、wget 或 uclient-fetch'
 	fi
 }
 
 verify_file() {
 	file=$1
 	expected=$(awk -v name="${file##*/}" '$2 == name { print $1; exit }' "$INSTALL_DIR/SHA256SUMS")
-	[ -n "$expected" ] || die "нет контрольной суммы для ${file##*/}"
+	[ -n "$expected" ] || die "缺少文件的 SHA-256 校验值： ${file##*/}"
 	actual=$(sha256sum "$file" | awk '{ print $1 }')
-	[ "$actual" = "$expected" ] || die "не совпала SHA-256 для ${file##*/}"
+	[ "$actual" = "$expected" ] || die "文件 SHA-256 校验失败： ${file##*/}"
 }
 
-[ "$(id -u)" -eq 0 ] || die 'запустите установщик от root'
-command -v apk >/dev/null 2>&1 || die 'поддерживается только OpenWrt с apk'
-command -v uci >/dev/null 2>&1 || die 'не найден UCI'
+[ "$(id -u)" -eq 0 ] || die '请使用 root 权限运行安装程序'
+command -v apk >/dev/null 2>&1 || die '仅支持使用 apk 包管理器的 OpenWrt'
+command -v uci >/dev/null 2>&1 || die '未找到 UCI'
 
 ARCH=$(sed -n 's/^DISTRIB_ARCH=//p' /etc/openwrt_release 2>/dev/null | sed -n '1p' | tr -d "'\"")
 if [ -z "$ARCH" ]; then
@@ -62,21 +62,21 @@ case "$ARCH" in
 		AWG_PACKAGE="warp-awg-3.1.20260828-r3-$ARCH.apk"
 		;;
 	*)
-		die "для архитектуры $ARCH пока нет AWG backend; поддерживаются aarch64 и aarch64_cortex-a53"
+		die "暂不支持架构 $ARCH 的 AWG 后端；支持 aarch64 和 aarch64_cortex-a53"
 		;;
 esac
 
-INSTALL_DIR=$(mktemp -d /tmp/cfwarp-install.XXXXXX) || die 'не удалось создать временный каталог'
+INSTALL_DIR=$(mktemp -d /tmp/cfwarp-install.XXXXXX) || die '无法创建临时目录'
 trap 'rm -rf "$INSTALL_DIR"' EXIT HUP INT TERM
 
-printf 'Скачивание WARP %s для %s...\n' "$RELEASE_TAG" "$ARCH"
+printf '正在为 %2$s 下载 WARP %1$s...\n' "$RELEASE_TAG" "$ARCH"
 download "$RELEASE_URL/SHA256SUMS" "$INSTALL_DIR/SHA256SUMS"
 for package in "$AWG_PACKAGE" "$LUCI_PACKAGE" "$I18N_PACKAGE"; do
 	download "$RELEASE_URL/$package" "$INSTALL_DIR/$package"
 	verify_file "$INSTALL_DIR/$package"
 done
 
-printf 'Установка проверенных пакетов...\n'
+printf '正在安装已校验的软件包...\n'
 apk add --allow-untrusted \
 	"$INSTALL_DIR/$AWG_PACKAGE" \
 	"$INSTALL_DIR/$LUCI_PACKAGE" \
@@ -129,16 +129,16 @@ fi
 rm -f /tmp/luci-indexcache.*
 rm -rf /tmp/luci-modulecache/
 
-printf 'Регистрация и запуск WARP...\n'
+printf '正在注册并启动 WARP...\n'
 result=$(/usr/libexec/warp-manager enable)
 printf '%s\n' "$result"
 case "$result" in
 	*'"ok":true'*) ;;
 	*)
-		printf '%s\n' 'Диагностика: /etc/warp/backend.log и logread -e warp-awg -e warp-watchdog -e warp' >&2
+		printf '%s\n' '诊断信息：/etc/warp/backend.log 以及 logread -e warp-awg -e warp-watchdog -e warp' >&2
 		exit 1
 		;;
 esac
 
 /usr/libexec/warp-manager status
-printf '%s\n' 'Установка завершена. DNS и firewall не изменяются; маршрут создаётся только для endpoint при заданном upstream-интерфейсе.'
+printf '%s\n' '安装完成。DNS 和防火墙配置不会被修改；仅在指定上游接口时为 Endpoint 添加路由。'
