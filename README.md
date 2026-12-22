@@ -159,7 +159,7 @@ logread -e warp-watchdog
 然后删除软件包：
 
 ```sh
-apk del luci-i18n-warp-ru luci-app-warp warp-awg
+apk del luci-i18n-warp-zh-cn luci-app-warp warp-awg
 ```
 
 如果系统中还残留旧版本的辅助软件包：
@@ -194,3 +194,10 @@ apk del warp-warpscout
 编译生成的 APK 和 `SHA256SUMS` 文件位于 [GitHub 最新 Release](https://github.com/BAzeRlok/CFWARP-OPENWRT/releases/latest)。
 
 此前的 Masque 实现保留在 [`archive/masque-v2.0.1` 分支](https://github.com/BAzeRlok/CFWARP-OPENWRT/tree/archive/masque-v2.0.1)。
+
+
+## 中文界面
+
+本仓库提供简体中文 LuCI 翻译，语言文件位于 `po/zh-cn/warp.po`。安装脚本会安装 `luci-i18n-warp-zh-cn` 软件包。请在 LuCI 的语言设置中选择简体中文，以显示中文界面。
+
+旧版俄语翻译已从本仓库移除。
