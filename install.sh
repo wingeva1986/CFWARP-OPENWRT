@@ -69,7 +69,7 @@ esac
 INSTALL_DIR=$(mktemp -d /tmp/cfwarp-install.XXXXXX) || die '无法创建临时目录'
 trap 'rm -rf "$INSTALL_DIR"' EXIT HUP INT TERM
 
-printf '正在为 %2$s 下载 WARP %1$s...\n' "$RELEASE_TAG" "$ARCH"
+printf '正在为 %s 下载 WARP %s...\n' "$ARCH" "$RELEASE_TAG"
 download "$RELEASE_URL/SHA256SUMS" "$INSTALL_DIR/SHA256SUMS"
 for package in "$AWG_PACKAGE" "$LUCI_PACKAGE" "$I18N_PACKAGE"; do
 	download "$RELEASE_URL/$package" "$INSTALL_DIR/$package"
