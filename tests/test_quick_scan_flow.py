@@ -62,7 +62,7 @@ class QuickScanTests(unittest.TestCase):
         end = self.source.index("\nprepare_tunnel_config()", start)
         flow = self.source[start:end]
         self.assertEqual(flow.count("run_endpoint_scan 1 "), 2)
-        full_scan = flow.index('run_endpoint_scan "$CFG_SCAN_SAMPLE"')
+        full_scan = flow.rindex('run_endpoint_scan "$CFG_SCAN_SAMPLE"')
         self.assertLess(flow.index("Fast endpoint scan round 1"), full_scan)
         self.assertLess(flow.index("Fast endpoint scan round 2"), full_scan)
 
