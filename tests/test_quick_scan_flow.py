@@ -83,7 +83,7 @@ class QuickScanTests(unittest.TestCase):
 
     def full_awk_program(self):
         start = self.source.index("make_full_scan_targets() {")
-        end = self.source.index("\nscan_candidate() {", start)
+        end = self.source.index("scan_candidate() {", start)
         function = self.source[start:end]
         marker = 'awk -v seed="$seed" \''
         awk_start = function.index(marker) + len(marker)
