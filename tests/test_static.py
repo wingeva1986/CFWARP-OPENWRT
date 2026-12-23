@@ -4,6 +4,7 @@ import json
 import pathlib
 import re
 import socket
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -208,8 +209,8 @@ PersistentKeepalive = 25
         self.assertIn("SCOUT_PING_TARGET='8.8.8.8'", manager)
         self.assertIn('if [ "$CFG_SCAN_SAMPLE" -gt 1 ]', manager)
         self.assertNotIn("INITIAL_SCAN", manager)
-        self.assertIn('run_endpoint_scan 1 "$SCOUT_FAST_TARGETS"', manager)
-        self.assertIn('run_endpoint_scan "$CFG_SCAN_SAMPLE"', manager)
+        self.assertIn('run_endpoint_scan 1 "$quick_targets"', manager)
+        self.assertIn('run_endpoint_scan 1 "$full_targets"', manager)
         self.assertIn('GOMAXPROCS=1 NO_COLOR=1 "$SCOUT_BIN"', manager)
         self.assertIn("--tun-ping-count 10", manager)
         self.assertIn('--ping-target "$SCOUT_PING_TARGET"', manager)
@@ -231,8 +232,8 @@ PersistentKeepalive = 25
         self.assertIn('LATENCY_FAILURES="${WARP_WATCHDOG_LATENCY_FAILURES:-3}"', watchdog)
         self.assertIn('$MANAGER optimize "$latency_ms"', watchdog)
         self.assertIn('measure_latency "$iface"', watchdog)
-        self.assertIn('Latency optimization: current $OPTIMIZE_ENDPOINT', manager)
-        self.assertIn('$SCOUT_FAST_TARGETS,$current_ip/32', manager)
+        self.assertIn('Latency optimization: compare current $OPTIMIZE_ENDPOINT against three history-guided /32 candidates', manager)
+        self.assertIn('optimize_targets="$optimize_targets,$current_ip/32"', manager)
         self.assertIn("'endpoint_kept'", manager)
         self.assertIn("last_rx=0", watchdog)
         self.assertNotIn('failures=$((failures + 1))\n\t\tcontinue', watchdog)
@@ -250,7 +251,7 @@ PersistentKeepalive = 25
         self.assertIn("GOMEMLIMIT=48MiB", init)
         self.assertIn("WG_PROCESS_FOREGROUND=1", init)
         self.assertIn("PKG_VERSION:=0.16.0", scout_package)
-        self.assertIn("PKG_RELEASE:=5", scout_package)
+        self.assertIn("PKG_RELEASE:=6", scout_package)
         self.assertIn("PKG_HASH:=c21c777239856401f6529e4e2503d9f6ebd9071f78988fe86e35aaefc65a1c20", scout_package)
         self.assertIn("return mintWGAccount(ctx, client, existing)", scout_patch)
         self.assertIn("//go:build warpscout_full", scout_patch)
@@ -259,6 +260,20 @@ PersistentKeepalive = 25
         self.assertIn("//go:build warpscout_full", scout_minimal_patch)
         self.assertNotIn('github.com/Diniboy1123/connect-ip-go', scout_package)
         self.assertFalse((ROOT / "warp-usque/Makefile").exists())
+
+    def test_adaptive_endpoint_history_is_wired(self):
+        manager = MANAGER.read_text(encoding="utf-8")
+        flags_patch = (ROOT / "warp-warpscout/patches/110-minimal-helper.patch").read_text(encoding="utf-8")
+        metrics_patch = (ROOT / "warp-warpscout/patches/160-candidate-metrics.patch").read_text(encoding="utf-8")
+        self.assertIn('fs.StringVar(&o.metrics, "metrics", "", "")', flags_patch)
+        self.assertIn("writeMetricsFile", metrics_patch)
+        self.assertIn("make_full_scan_targets()", manager)
+        self.assertIn("successes[ip] < 2", manager)
+        self.assertIn("(successes[ip] + 1) / (observations[ip] + 2)", manager)
+        self.assertIn("tail -n 4096", manager)
+        self.assertIn('chmod 600 "$temp_history_trim"', manager)
+        self.assertIn('run_endpoint_scan 1 "$full_targets"', manager)
+        self.assertIn('make_quick_targets "$temp_optimize_seen" 3', manager)
 
     def test_runtime_contains_no_retired_transport(self):
         paths = [
@@ -316,13 +331,16 @@ PersistentKeepalive = 25
             self.assertNotIn(secret, text)
 
     def test_translations_compile(self):
+        msgfmt = shutil.which("msgfmt")
+        if not msgfmt:
+            self.skipTest("msgfmt is not installed")
         with tempfile.NamedTemporaryFile() as output:
-            subprocess.run(["msgfmt", "-c", "-o", output.name, ROOT / "po/ru/warp.po"], check=True)
+            subprocess.run(["msgfmt", "-c", "-o", output.name, ROOT / "po/zh-cn/warp.po"], check=True)
 
     def test_frontend_messages_are_in_both_catalogs(self):
         frontend = FRONTEND.read_text(encoding="utf-8")
         messages = set(re.findall(r"_\('([^']+)'\)", frontend))
-        for catalog_path in [ROOT / "po/templates/warp.pot", ROOT / "po/ru/warp.po"]:
+        for catalog_path in [ROOT / "po/templates/warp.pot", ROOT / "po/zh-cn/warp.po"]:
             catalog = catalog_msgids(catalog_path)
             for message in messages:
                 self.assertIn(message, catalog, f"{message!r} missing from {catalog_path}")
