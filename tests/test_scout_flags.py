@@ -88,6 +88,7 @@ func main() {
         "generated_i1": generatedI1,
         "account": opts.accountPath,
         "interface": opts.iface,
+        "metrics": opts.metrics,
     })
 }
 '''
@@ -255,6 +256,11 @@ class ScoutFlagTests(unittest.TestCase):
         parsed = json.loads(result.stdout)
         self.assertGreaterEqual(parsed["jobs"], 1)
         self.assertGreaterEqual(parsed["sample"], 1)
+
+    def test_candidate_metrics_flag_is_registered(self):
+        result = self.invoke("scan", "--metrics", "/tmp/candidates.tsv")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["metrics"], "/tmp/candidates.tsv")
 
     def test_invalid_scan_counts_still_rejected(self):
         for option in ("--sample", "--tunnel-jobs"):
