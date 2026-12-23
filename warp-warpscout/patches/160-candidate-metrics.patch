@@ -2,13 +2,13 @@ diff --git a/mini_flags.go b/mini_flags.go
 index d823dee..0000000 100644
 --- a/mini_flags.go
 +++ b/mini_flags.go
-@@ -24,4 +24,5 @@ type options struct {
+@@ -19,4 +19,5 @@ type options struct {
  	proto          string
  	output         string
 +	metrics        string
  	conf           string
  	relay          string
-@@ -78,5 +79,6 @@ func setupScanFlags(fs *flag.FlagSet, o *options) {
+@@ -88,5 +89,6 @@ func setupScanFlags(fs *flag.FlagSet, o *options) {
  	fs.StringVar(&o.proto, "proto", protoAWG, "")
  	fs.StringVar(&o.output, "output", "", "")
  	fs.StringVar(&o.output, "o", "", "")
