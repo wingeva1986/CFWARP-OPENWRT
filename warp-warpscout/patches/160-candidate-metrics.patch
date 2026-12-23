@@ -1,20 +1,3 @@
-diff --git a/mini_flags.go b/mini_flags.go
-index d823dee..0000000 100644
---- a/mini_flags.go
-+++ b/mini_flags.go
-@@ -19,4 +19,5 @@ type options struct {
- 	proto          string
- 	output         string
-+	metrics        string
- 	conf           string
- 	relay          string
-@@ -88,5 +89,6 @@ func setupScanFlags(fs *flag.FlagSet, o *options) {
- 	fs.StringVar(&o.proto, "proto", protoAWG, "")
- 	fs.StringVar(&o.output, "output", "", "")
- 	fs.StringVar(&o.output, "o", "", "")
-+	fs.StringVar(&o.metrics, "metrics", "", "")
- 	fs.BoolVar(&o.noReport, "no-report", false, "")
- 	fs.IntVar(&o.tunPingCount, "tun-ping-count", 0, "")
 diff --git a/mini_report.go b/mini_report.go
 index df8e1a9..0000000 100644
 --- a/mini_report.go
