@@ -16,8 +16,8 @@ tar -xzf "$WORK/warpscout.tar.gz" -C "$WORK/src" --strip-components=1
 for patch_file in "$ROOT"/warp-warpscout/patches/*.patch; do
     [ -f "$patch_file" ] || continue
     echo "Applying $(basename "$patch_file")"
-    if [ "$(basename "$patch_file")" = "110-minimal-helper.patch" ]; then
-        sed -n '130,160p' "$WORK/src/main.go"
+    if [ "$(basename "$patch_file")" = "160-candidate-metrics.patch" ]; then
+        sed -n '95,125p' "$WORK/src/main.go"
     fi
     patch -d "$WORK/src" -p1 --batch --forward --fuzz=0 < "$patch_file"
 done
