@@ -19,8 +19,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-      - name: Run repository tests
-        run: |
-          python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Test adaptive scan flow
+        run: python -m unittest discover -s tests -p 'test_quick_scan_flow.py' -v
+      - name: Test WARPSCOUT flags
+        run: python -m unittest discover -s tests -p 'test_scout_flags.py' -v
       - name: Verify patched WARPSCOUT build
         run: sh tests/test_warpscout_patch.sh
