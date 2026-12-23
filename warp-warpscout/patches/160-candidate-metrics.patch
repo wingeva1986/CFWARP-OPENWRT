@@ -46,9 +46,7 @@ diff --git a/main.go b/main.go
 index 4a6c728..2222222 100644
 --- a/main.go
 +++ b/main.go
-@@ -119,6 +119,15 @@ func runScanCmd(ctx context.Context, opts options) error {
- 	if err != nil {
- 		// runScan already reported the failure through the emit seam.
+@@ -106,2 +106,11 @@ func runScanCmd(ctx context.Context, opts options) error {
  		os.Exit(1)
  	}
 +
@@ -60,5 +58,3 @@ index 4a6c728..2222222 100644
 +			return fmt.Errorf("write candidate metrics: %w", err)
 +		}
 +	}
- 
- 	if filtered(opts) {
