@@ -24,7 +24,7 @@ The manager validates records before importing them. Missing metadata is represe
 
 The history database is `$STATE_DIR/endpoint-history.tsv`. Each row adds a Unix timestamp to the metrics record. The manager:
 
-- keeps at most 1,024 recent observations;
+- keeps at most 4,096 recent observations (enough to retain a maximum-size 14-subnet scan);
 - ignores malformed rows and observations older than seven days when selecting candidates;
 - writes a new generation to a temporary file, applies mode 0600, and atomically renames it;
 - relies on the manager's existing process lock to serialize writers;
