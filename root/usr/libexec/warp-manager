@@ -713,16 +713,20 @@ make_full_scan_targets() {
 			base = ARGV[4] + 0
 			ARGV[1] = ARGV[2] = ARGV[3] = ARGV[4] = ""
 			used["__init__"] = 1
+			seen["__init__"] = 1
+			ip_observations["__init__"] = 0
 			while ((getline line < seen_path) > 0) {
 				gsub(/[[:space:]]/, "", line)
 				if (line == "") continue
 				used[line] = 1
+				seen[line] = 1
 				for (i = 1; i <= 14; i++) {
 					if (index(line, networks[i] ".") == 1) used_count[i]++
 				}
 			}
 			close(seen_path)
 			delete used["__init__"]
+			delete seen["__init__"]
 			if (history_path != "") {
 				while ((getline line < history_path) > 0) {
 					n = split(line, fields, "\\t")
@@ -752,6 +756,7 @@ make_full_scan_targets() {
 				}
 				close(history_path)
 			}
+			delete ip_observations["__init__"]
 			for (ip in ip_observations) {
 				if (ip_successes[ip] < 2 || quality_samples[ip] < 2 || ip in used) continue
 				posterior = (ip_successes[ip] + 1) / (ip_observations[ip] + 2)
