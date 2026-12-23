@@ -69,9 +69,9 @@ class QuickScanTests(unittest.TestCase):
             for network, host in (("8.35.211", 11), ("8.39.125", 22), ("8.47.69", 33)):
                 ip = f"{network}.{host}"
                 expected.append(ip + "/32")
-                row = f"{now}\\t{ip}\\t{ip}:2408\\ttrue\\ttrue\\t20\\t30\\t0.0\\ttrue\\tUS\\tSJC\\tUS"
+                row = f"{now}\t{ip}\t{ip}:2408\ttrue\ttrue\t20\t30\t0.0\ttrue\tUS\tSJC\tUS"
                 rows.extend([row, row])
-            history.write_text("\\n".join(rows) + "\\n")
+            history.write_text("\n".join(rows) + "\n")
             # With this deterministic seed the first three random values are
             # below 0.5, so each qualifying historical candidate is selected.
             selected = self.generate(program, seen, 12345, history, now)
