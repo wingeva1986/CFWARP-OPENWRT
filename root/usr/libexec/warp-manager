@@ -729,7 +729,7 @@ make_full_scan_targets() {
 			delete seen["__init__"]
 			if (history_path != "") {
 				while ((getline line < history_path) > 0) {
-					n = split(line, fields, "\\t")
+					n = split(line, fields, "\t")
 					if (n != 12) continue
 					ts = fields[1] + 0
 					age = now - ts
@@ -817,7 +817,7 @@ make_full_scan_targets() {
 				}
 			}
 			if (total == 0) exit 1
-			printf "\\n"
+			printf "\n"
 		}
 	' "$seen_file" "$history_input" "$now" "$base_sample"
 }
