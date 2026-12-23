@@ -91,7 +91,7 @@ cleanup() {
 	[ -z "$temp_scout_dir" ] || rm -rf -- "$temp_scout_dir"
 	[ -z "$temp_quick_seen" ] || rm -f -- "$temp_quick_seen"
 	[ -z "$temp_quick_first" ] || rm -f -- "$temp_quick_first"
-	[ -z "$temp_metrics" ] || rm -f -- "$temp_metrics"
+	[ -z "$temp_metrics" ] || rm -f -- "$temp_metrics" "$temp_metrics.tmp"
 	[ -z "$temp_history" ] || rm -f -- "$temp_history"
 	[ -z "$temp_history_trim" ] || rm -f -- "$temp_history_trim"
 	rm -f -- "$FORCE_START_FILE" 2>/dev/null || true
@@ -549,7 +549,7 @@ run_endpoint_scan() {
 	scan_targets=${2:-}
 	rm -f -- "$temp_full_config"
 	temp_metrics="$STATE_DIR/.warpscout-metrics"
-	rm -f -- "$temp_metrics"
+	rm -f -- "$temp_metrics" "$temp_metrics.tmp"
 	set -- scan --plain --account "$ACCOUNT_FILE" --proto awg \
 		--gen-i1 quic --i1-sni "$CFG_SNI" --sample "$scan_sample" \
 		--tunnel-jobs "$SCOUT_JOBS" --tun-ping-count 10 \
@@ -1212,7 +1212,7 @@ do_unregister() {
 	clear_actual_state
 	$UBUS_BIN call network reload '{}' >/dev/null 2>&1 || emit_error 'network_reload_failed'
 	rm -f -- "$ACCOUNT_FILE" "$AWG_CONFIG" "$BACKEND_LOG" "$META_FILE" "$DISABLED_FILE" "$LAST_ERROR" \
-		"$STATE_DIR/last_recovery" "$STATE_DIR/last_optimization" "$LATENCY_FILE"
+		"$STATE_DIR/last_recovery" "$STATE_DIR/last_optimization" "$HISTORY_FILE" "$LATENCY_FILE"
 	emit_success 'unregistered' ''
 }
 
