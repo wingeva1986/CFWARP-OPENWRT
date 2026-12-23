@@ -173,7 +173,7 @@ class QuickScanTests(unittest.TestCase):
         self.assertIn("writeMetricsFile", patch)
         self.assertIn("result.durable", patch)
         self.assertIn("record_candidate_metrics", manager)
-        self.assertIn("tail -n 1024", manager)
+        self.assertIn("tail -n 4096", manager)
         self.assertIn("chmod 600 \"$temp_history_trim\"", manager)
         self.assertIn("age > 604800", manager)
         self.assertIn("successes[ip] < 2", manager)
