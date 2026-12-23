@@ -590,7 +590,7 @@ make_quick_targets() {
 			close(seen_path)
 			if (history_path != "") {
 				while ((getline line < history_path) > 0) {
-					n = split(line, fields, "\\t")
+					n = split(line, fields, "\t")
 					if (n != 12 || fields[4] != "true" || fields[5] != "true") continue
 					ts = fields[1] + 0
 					age = now - ts
@@ -633,7 +633,7 @@ make_quick_targets() {
 				used[ip] = 1
 				printf "%s%s/32", (i == 1 ? "" : ","), ip
 			}
-			printf "\\n"
+			printf "\n"
 		}
 	' "$seen_file" "$HISTORY_FILE" "$now"
 }
