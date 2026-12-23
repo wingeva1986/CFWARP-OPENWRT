@@ -201,11 +201,16 @@ class ScoutFlagTests(unittest.TestCase):
                 r".*?(?=^diff --git |^--- |\Z)", path.read_text(), flags=re.M | re.S,
             )
             for section in sections:
-                subprocess.run(
-                    ["patch", "--batch", "--fuzz=0", "-p1"],
-                    input=section, text=True, cwd=directory, check=True,
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                )
+                try:
+                    subprocess.run(
+                        ["patch", "--batch", "--fuzz=0", "-p1"],
+                        input=section, text=True, cwd=directory, check=True,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    )
+                except subprocess.CalledProcessError as exc:
+                    raise AssertionError(
+                        f"{path.name} mini_flags patch failed: {exc.stderr}"
+                    ) from exc
         if not (directory / "mini_flags.go").is_file():
             raise RuntimeError("package patches did not produce mini_flags.go")
         (directory / "harness.go").write_text(HARNESS)
