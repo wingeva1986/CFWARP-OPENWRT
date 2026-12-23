@@ -556,7 +556,7 @@ new file mode 100644
 index 0000000..d823dee
 --- /dev/null
 +++ b/mini_flags.go
-@@ -0,0 +1,275 @@
+@@ -0,0 +1,277 @@
 +package main
 +
 +import (
@@ -577,6 +577,7 @@ index 0000000..d823dee
 +	port           int
 +	proto          string
 +	output         string
++	metrics        string
 +	conf           string
 +	relay          string
 +	iface          string
@@ -647,6 +648,7 @@ index 0000000..d823dee
 +	fs.StringVar(&o.proto, "proto", protoAWG, "")
 +	fs.StringVar(&o.output, "output", "", "")
 +	fs.StringVar(&o.output, "o", "", "")
++	fs.StringVar(&o.metrics, "metrics", "", "")
 +	fs.BoolVar(&o.noReport, "no-report", false, "")
 +	fs.IntVar(&o.tunPingCount, "tun-ping-count", 0, "")
 +	fs.StringVar(&o.node, "node", "", "")
