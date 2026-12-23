@@ -136,6 +136,25 @@ class QuickScanTests(unittest.TestCase):
             for network in networks[2:]:
                 self.assertEqual(counts[network], 3)
 
+    def test_full_scan_maximum_budget_excludes_fast_round_addresses(self):
+        program = self.full_awk_program()
+        now = 2000000000
+        with tempfile.TemporaryDirectory() as directory:
+            seen = pathlib.Path(directory) / "seen.txt"
+            history = pathlib.Path(directory) / "history.tsv"
+            excluded = [
+                "8.35.211.1", "8.35.211.2",
+                "8.39.125.3", "8.39.125.4",
+                "8.47.69.5", "8.47.69.6",
+            ]
+            seen.write_text("\\n".join(excluded) + "\\n")
+            history.write_text("")
+            targets = self.generate_full(program, seen, history, now, 256)
+            self.assertEqual(len(targets), 3584 - len(excluded))
+            self.assertEqual(len(set(targets)), len(targets))
+            self.assertTrue(set(ip + "/32" for ip in excluded).isdisjoint(targets))
+            self.assertLess(len(",".join(targets).encode()), 100000)
+
     def test_scan_flow_has_two_fast_rounds_before_full_scan(self):
         start = self.source.index("scan_candidate()")
         end = self.source.index("\nprepare_tunnel_config()", start)
