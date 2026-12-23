@@ -28,11 +28,11 @@ class QuickScanTests(unittest.TestCase):
         awk_end = function.index("\n\t' ", awk_start)
         return function[awk_start:awk_end]
 
-    def generate(self, program, seen_file, seed):
-        result = subprocess.run(
-            ["awk", "-v", f"seed={seed}", program, str(seen_file)],
-            capture_output=True, text=True, check=True,
-        )
+    def generate(self, program, seen_file, seed, history_file=None, now=None):
+        args = ["awk", "-v", f"seed={seed}", program, str(seen_file)]
+        if history_file is not None:
+            args.extend([str(history_file), str(now)])
+        result = subprocess.run(args, capture_output=True, text=True, check=True)
         return result.stdout.strip().split(",")
 
     def test_three_targets_per_round_and_no_overlap(self):
@@ -56,6 +56,26 @@ class QuickScanTests(unittest.TestCase):
             self.assertTrue(set(first).isdisjoint(second))
             for candidate, prefix in zip(second, expected):
                 self.assertTrue(candidate.startswith(prefix), candidate)
+
+    def test_recent_repeatable_durable_history_is_exploited(self):
+        program = self.awk_program()
+        now = 2000000000
+        with tempfile.TemporaryDirectory() as directory:
+            seen = pathlib.Path(directory) / "seen.txt"
+            history = pathlib.Path(directory) / "history.tsv"
+            seen.write_text("")
+            rows = []
+            expected = []
+            for network, host in (("8.35.211", 11), ("8.39.125", 22), ("8.47.69", 33)):
+                ip = f"{network}.{host}"
+                expected.append(ip + "/32")
+                row = f"{now}\\t{ip}\\t{ip}:2408\\ttrue\\ttrue\\t20\\t30\\t0.0\\ttrue\\tUS\\tSJC\\tUS"
+                rows.extend([row, row])
+            history.write_text("\\n".join(rows) + "\\n")
+            # With this deterministic seed the first three random values are
+            # below 0.5, so each qualifying historical candidate is selected.
+            selected = self.generate(program, seen, 12345, history, now)
+            self.assertEqual(selected, expected)
 
     def test_scan_flow_has_two_fast_rounds_before_full_scan(self):
         start = self.source.index("scan_candidate()")
