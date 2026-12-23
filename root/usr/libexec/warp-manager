@@ -646,7 +646,7 @@ make_quick_targets() {
 				age = now - last_seen[ip]
 				avg_rtt = latency_sum[ip] / quality_samples[ip]
 				avg_loss = loss_sum[ip] / quality_samples[ip]
-				score = posterior * 10000 + (604800 - age) / 60 - avg_rtt - avg_loss * 1000
+				score = posterior * 100000 + (604800 - age) / 60 - avg_rtt - avg_loss * 1000
 				for (j = 1; j <= 3; j++) {
 					if (index(ip, networks[j] ".") == 1 &&
 						(best_score[j] == "" || score > best_score[j])) {
@@ -850,7 +850,7 @@ scan_candidate() {
 		quick_targets=$(make_quick_targets "$temp_quick_seen" 1) || return 1
 		printf '%s\n' "$quick_targets" | tr ',' '\n' | sed 's#/32$##' >"$temp_quick_first" || return 1
 		cat "$temp_quick_first" >"$temp_quick_seen" || return 1
-		backend_note "Fast endpoint scan round 1: three explicit random /32 targets from $SCOUT_FAST_TARGETS"
+		backend_note "Fast endpoint scan round 1: three history-guided /32 candidates from $SCOUT_FAST_TARGETS"
 		if run_endpoint_scan 1 "$quick_targets"; then
 			accept_scanned_candidate
 			return 0
