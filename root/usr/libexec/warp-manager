@@ -831,8 +831,8 @@ scan_candidate() {
 	if [ "$AUTO_OPTIMIZE" -eq 1 ]; then
 		current_ip=${OPTIMIZE_ENDPOINT%:*}
 		is_ipv4_address "$current_ip" || return 1
-		temp_optimize_seen="$STATE_DIR/.warp-optimize-seen.$"
-		printf '%s\\n' "$current_ip" >"$temp_optimize_seen" || return 1
+		temp_optimize_seen="$STATE_DIR/.warp-optimize-seen"
+		printf '%s\n' "$current_ip" >"$temp_optimize_seen" || return 1
 		optimize_targets=$(make_quick_targets "$temp_optimize_seen" 3) || return 1
 		optimize_targets="$optimize_targets,$current_ip/32"
 		backend_note "Latency optimization: compare current $OPTIMIZE_ENDPOINT against three history-guided /32 candidates"
@@ -870,7 +870,7 @@ scan_candidate() {
 	full_seen=/dev/null
 	[ -z "$temp_quick_seen" ] || full_seen="$temp_quick_seen"
 	full_targets=$(make_full_scan_targets "$CFG_SCAN_SAMPLE" "$full_seen") || return 1
-	full_target_count=$(printf '%s\\n' "$full_targets" | awk -F, '{print NF}')
+	full_target_count=$(printf '%s\n' "$full_targets" | awk -F, '{print NF}')
 	backend_note "Adaptive full scan: $full_target_count unique /32 candidates across 14 pools (base sample $CFG_SCAN_SAMPLE, history-weighted)"
 	run_endpoint_scan 1 "$full_targets" || return 1
 	[ -z "$temp_quick_seen" ] || rm -f -- "$temp_quick_seen"
