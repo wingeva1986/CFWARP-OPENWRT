@@ -32,7 +32,7 @@ APK_BIN="${WARP_APK_BIN:-/sbin/apk}"
 SHA256_BIN="${WARP_SHA256_BIN:-/usr/bin/sha256sum}"
 IP_BIN="${WARP_IP_BIN:-/sbin/ip}"
 SCOUT_JOBS="${WARP_SCOUT_JOBS:-2}"
-SCOUT_FAST_TARGETS='162.159.192.0/24,188.114.96.0/24,188.114.97.0/24'
+SCOUT_FAST_TARGETS='8.35.211.0/24,8.39.125.0/24,8.47.69.0/24'
 SCOUT_PING_TARGET='8.8.8.8'
 SCOUT_RELEASE_TAG='v4.2.0'
 SCOUT_RELEASE_URL="https://github.com/BAzeRlok/CFWARP-OPENWRT/releases/download/$SCOUT_RELEASE_TAG"
@@ -50,6 +50,8 @@ temp_full_config=
 temp_candidate=
 temp_old_config=
 temp_scout_dir=
+temp_quick_seen=
+temp_quick_first=
 AUTO_OPTIMIZE=0
 OPTIMIZE_ENDPOINT=
 config_swapped=0
@@ -82,6 +84,8 @@ cleanup() {
 	[ -z "$temp_candidate" ] || rm -f -- "$temp_candidate"
 	[ -z "$temp_old_config" ] || rm -f -- "$temp_old_config"
 	[ -z "$temp_scout_dir" ] || rm -rf -- "$temp_scout_dir"
+	[ -z "$temp_quick_seen" ] || rm -f -- "$temp_quick_seen"
+	[ -z "$temp_quick_first" ] || rm -f -- "$temp_quick_first"
 	rm -f -- "$FORCE_START_FILE" 2>/dev/null || true
 	if [ "$lock_held" -eq 1 ]; then
 		rm -f -- "$LOCK_DIR/pid" 2>/dev/null || true
@@ -486,6 +490,42 @@ accept_scanned_candidate() {
 	temp_full_config=
 }
 
+# Build exactly one random host from each fast /24. The second round reads
+# the first round's /32 list and rejects every previously selected address.
+# Explicit /32 targets make the no-duplicate guarantee independent of the
+# scanner's internal random sampler.
+make_quick_targets() {
+	seen_file=$1
+	seed=$(( $(date +%s 2>/dev/null || printf '1') + $ + $2 * 7919 ))
+	awk -v seed="$seed" '
+		BEGIN {
+			srand(seed)
+			networks[1] = "8.35.211"
+			networks[2] = "8.39.125"
+			networks[3] = "8.47.69"
+		}
+		{
+			gsub(/[[:space:]]/, "")
+			if ($0 != "") used[$0] = 1
+		}
+		END {
+			for (i = 1; i <= 3; i++) {
+				for (attempt = 0; attempt < 1024; attempt++) {
+					host = int(rand() * 254) + 1
+					ip = networks[i] "." host
+					if (!(ip in used)) {
+						used[ip] = 1
+						printf "%s%s/32", (i == 1 ? "" : ","), ip
+						break
+					}
+				}
+				if (!(ip in used)) exit 1
+			}
+			printf "\\n"
+		}
+	' "$seen_file"
+}
+
 scan_candidate() {
 	ensure_scout
 	temp_full_config="$STATE_DIR/.warpscout-conf.$$"
@@ -499,12 +539,30 @@ scan_candidate() {
 		return 0
 	fi
 	if [ "$CFG_SCAN_SAMPLE" -gt 1 ]; then
-		backend_note "Fast endpoint scan: core pools, sample 1, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
-		if run_endpoint_scan 1 "$SCOUT_FAST_TARGETS"; then
+		temp_quick_seen="$STATE_DIR/.warp-quick-seen.$"
+		temp_quick_first="$STATE_DIR/.warp-quick-first.$"
+		: >"$temp_quick_seen" || return 1
+		chmod 600 "$temp_quick_seen" || return 1
+		quick_targets=$(make_quick_targets "$temp_quick_seen" 1) || return 1
+		printf '%s\\n' "$quick_targets" | tr ',' '\\n' | sed 's#/32$##' >"$temp_quick_first" || return 1
+		cat "$temp_quick_first" >"$temp_quick_seen" || return 1
+		backend_note "Fast endpoint scan round 1: three explicit random /32 targets from $SCOUT_FAST_TARGETS"
+		if run_endpoint_scan 1 "$quick_targets"; then
 			accept_scanned_candidate
-			return
+			return 0
 		fi
-		backend_note "Fast scan found no suitable endpoint; starting full scan"
+
+		quick_targets=$(make_quick_targets "$temp_quick_seen" 2) || return 1
+		printf '%s\\n' "$quick_targets" | tr ',' '\\n' | sed 's#/32$##' >>"$temp_quick_seen" || return 1
+		backend_note "Fast endpoint scan round 2: three new /32 targets; round 1 addresses excluded"
+		if run_endpoint_scan 1 "$quick_targets"; then
+			accept_scanned_candidate
+			return 0
+		fi
+		backend_note "Both fast rounds found no suitable endpoint; starting the full 14-subnet scan"
+		rm -f -- "$temp_quick_seen" "$temp_quick_first"
+		temp_quick_seen=
+		temp_quick_first=
 	fi
 	backend_note "Endpoint scan: sample $CFG_SCAN_SAMPLE, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
 	run_endpoint_scan "$CFG_SCAN_SAMPLE" || return 1
