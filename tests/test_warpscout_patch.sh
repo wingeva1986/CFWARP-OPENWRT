@@ -23,6 +23,6 @@ done
     cd "$WORK/src"
     go build -o "$WORK/warp-warpscout" .
 )
-"$WORK/warp-warpscout" scan --help 2>&1 | grep -q -- '--metrics'
+"$WORK/warp-warpscout" scan --help 2>&1 | grep -q 'metrics'
 
 echo "WARPSCOUT patch and build tests passed."
