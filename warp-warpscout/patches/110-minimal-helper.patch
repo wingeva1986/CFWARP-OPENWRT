@@ -398,7 +398,12 @@ index 4a6c728..cf8ca31 100644
  	return nil
  }
  
-@@ -412,70 +264,24 @@ func runScanUI(ctx context.Context, cancel context.CancelFunc, opts options, run
+@@ -412,70 +264,29 @@ func runScanUI(ctx context.Context, cancel context.CancelFunc, opts options, run
+ 	if scanErr == nil && opts.metrics != "" {
++		if err := writeMetricsFile(opts.metrics, ph); err != nil {
++			return ph, fmt.Errorf("write candidate metrics: %w", err)
++		}
++	}
  	return ph, scanErr
  }
  
