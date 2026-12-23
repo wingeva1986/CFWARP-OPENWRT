@@ -181,6 +181,8 @@ class QuickScanTests(unittest.TestCase):
         self.assertIn("rand() < 0.5", manager)
         self.assertIn('set -- "$@" --metrics "$temp_metrics"', manager)
         self.assertIn("SCOUT_METRICS_SUPPORTED", manager)
+        self.assertIn('make_quick_targets "$temp_optimize_seen" 3', manager)
+        self.assertIn('optimize_targets="$optimize_targets,$current_ip/32"', manager)
         scan_start = manager.index("run_endpoint_scan() {")
         scan_end = manager.index("accept_scanned_candidate() {", scan_start)
         scan = manager[scan_start:scan_end]
