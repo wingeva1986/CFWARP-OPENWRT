@@ -38,6 +38,7 @@ SCOUT_PING_TARGET='8.8.8.8'
 SCOUT_RELEASE_TAG='v4.2.0'
 SCOUT_RELEASE_URL="https://github.com/BAzeRlok/CFWARP-OPENWRT/releases/download/$SCOUT_RELEASE_TAG"
 SCOUT_VERSION='0.16.0-r5'
+SCOUT_METRICS_SUPPORTED=0
 SCOUT_SHA_AARCH64='bd1c2b54f8b71e3a49fb714a6ff6783522bd1c619963b9456582e48f50a2da1d'
 SCOUT_SHA_A53='3d290248e775c1f71f0a91088a322a4ac419951292837563981b1207969bd500'
 
@@ -174,13 +175,25 @@ detect_architecture() {
 	printf '%s\n' "$architecture"
 }
 
+detect_scout_metrics() {
+	SCOUT_METRICS_SUPPORTED=0
+	[ -n "$SCOUT_BIN" ] || return 0
+	if "$SCOUT_BIN" scan --help 2>&1 | grep -q -- '--metrics'; then
+		SCOUT_METRICS_SUPPORTED=1
+	else
+		backend_note "WARPSCOUT lacks --metrics; endpoint history remains inactive until the updated helper is installed"
+	fi
+}
+
 ensure_scout() {
 	if [ -n "$SCOUT_BIN" ]; then
 		[ -x "$SCOUT_BIN" ] || dependency_missing "$SCOUT_BIN"
+		detect_scout_metrics
 		return
 	fi
 	if [ -x "$SCOUT_INSTALLED_BIN" ]; then
 		SCOUT_BIN=$SCOUT_INSTALLED_BIN
+		detect_scout_metrics
 		return
 	fi
 	[ -x "$APK_BIN" ] || dependency_missing 'apk'
@@ -207,6 +220,7 @@ ensure_scout() {
 	rm -f -- "$scout_apk"
 	SCOUT_BIN="$temp_scout_dir/root/usr/libexec/warp-warpscout"
 	[ -x "$SCOUT_BIN" ] || emit_error 'scout_extract_failed'
+	detect_scout_metrics
 }
 
 require_runtime_dependencies() {
@@ -536,8 +550,9 @@ run_endpoint_scan() {
 		--gen-i1 quic --i1-sni "$CFG_SNI" --sample "$scan_sample" \
 		--tunnel-jobs "$SCOUT_JOBS" --tun-ping-count 10 \
 		--ping-target "$SCOUT_PING_TARGET" \
-		--no-report --metrics "$temp_metrics" --conf "$temp_full_config" \
+		--no-report --conf "$temp_full_config" \
 		--table-off --no-dns --mtu "$CFG_MTU"
+	[ "$SCOUT_METRICS_SUPPORTED" -eq 0 ] || set -- "$@" --metrics "$temp_metrics"
 	[ -z "$scan_targets" ] || set -- "$@" --target "$scan_targets"
 	[ -z "$UPSTREAM_DEVICE" ] || set -- "$@" --interface "$UPSTREAM_DEVICE"
 	[ -z "$CFG_NODE_COUNTRIES" ] || set -- "$@" --country "$CFG_NODE_COUNTRIES"
