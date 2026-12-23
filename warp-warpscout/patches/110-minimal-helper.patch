@@ -399,7 +399,7 @@ index 4a6c728..cf8ca31 100644
  }
  
 @@ -412,70 +264,29 @@ func runScanUI(ctx context.Context, cancel context.CancelFunc, opts options, run
-+\tif scanErr == nil && opts.metrics != "" {
++	if scanErr == nil && opts.metrics != "" {
 +		if err := writeMetricsFile(opts.metrics, ph); err != nil {
 +			return ph, fmt.Errorf("write candidate metrics: %w", err)
 +		}
