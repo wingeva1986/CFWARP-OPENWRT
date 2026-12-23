@@ -52,7 +52,6 @@ index 4a6c728..2222222 100644
  		os.Exit(1)
  	}
  
-+
 +	// Write raw candidate metrics before filters or the no-working-endpoint
 +	// check, so failures are recorded as observations rather than inferred from
 +	// the selected winner. A failed scan never produces a partial metrics file.
