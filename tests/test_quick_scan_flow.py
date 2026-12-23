@@ -78,6 +78,8 @@ class QuickScanTests(unittest.TestCase):
         self.assertIn("tail -n 1024", manager)
         self.assertIn("chmod 600 \"$temp_history_trim\"", manager)
         self.assertIn("age > 604800", manager)
+        self.assertIn("successes[ip] < 2", manager)
+        self.assertIn("(successes[ip] + 1) / (observations[ip] + 2)", manager)
         self.assertIn("rand() < 0.5", manager)
         self.assertIn('set -- "$@" --metrics "$temp_metrics"', manager)
         self.assertIn("SCOUT_METRICS_SUPPORTED", manager)
