@@ -180,7 +180,7 @@ detect_architecture() {
 detect_scout_metrics() {
 	SCOUT_METRICS_SUPPORTED=0
 	[ -n "$SCOUT_BIN" ] || return 0
-	if "$SCOUT_BIN" scan --help 2>&1 | grep -q -- '--metrics'; then
+	if "$SCOUT_BIN" scan --help 2>&1 | grep -q 'metrics'; then
 		SCOUT_METRICS_SUPPORTED=1
 	else
 		backend_note "WARPSCOUT lacks --metrics; endpoint history remains inactive until the updated helper is installed"
