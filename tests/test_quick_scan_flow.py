@@ -66,6 +66,21 @@ class QuickScanTests(unittest.TestCase):
         self.assertLess(flow.index("Fast endpoint scan round 1"), full_scan)
         self.assertLess(flow.index("Fast endpoint scan round 2"), full_scan)
 
+
+    def test_candidate_metrics_and_bounded_history_are_wired(self):
+        manager = self.source
+        patch = (ROOT / "warp-warpscout/patches/160-candidate-metrics.patch").read_text()
+        self.assertIn('"metrics"', patch)
+        self.assertIn("writeMetricsFile", patch)
+        self.assertIn("result.durable", patch)
+        self.assertIn("record_candidate_metrics", manager)
+        self.assertIn("tail -n 4096", manager)
+        self.assertIn("chmod 600 \"$temp_history_trim\"", manager)
+        self.assertIn("age > 604800", manager)
+        self.assertIn("rand() < 0.5", manager)
+        self.assertIn('set -- "$@" --metrics "$temp_metrics"', manager)
+        self.assertIn("SCOUT_METRICS_SUPPORTED", manager)
+
     def test_requested_fast_subnets_are_the_only_fast_subnets(self):
         self.assertIn(
             "SCOUT_FAST_TARGETS='8.35.211.0/24,8.39.125.0/24,8.47.69.0/24'",
