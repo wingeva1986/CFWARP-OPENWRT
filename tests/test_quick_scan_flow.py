@@ -81,6 +81,61 @@ class QuickScanTests(unittest.TestCase):
                 )
             self.assertTrue(set(expected).issubset(selected_history))
 
+    def full_awk_program(self):
+        start = self.source.index("make_full_scan_targets() {")
+        end = self.source.index("\\nscan_candidate() {", start)
+        function = self.source[start:end]
+        marker = 'awk -v seed="$seed" \''
+        awk_start = function.index(marker) + len(marker)
+        awk_end = function.index("\\n\\t' \"$seen_file\"", awk_start)
+        return function[awk_start:awk_end]
+
+    def generate_full(self, program, seen_file, history_file, now, base, seed=12345):
+        result = subprocess.run(
+            ["awk", "-v", f"seed={seed}", program, str(seen_file),
+             str(history_file), str(now), str(base)],
+            capture_output=True, text=True, check=True,
+        )
+        return result.stdout.strip().split(",")
+
+    def test_full_scan_adapts_sample_count_per_network(self):
+        program = self.full_awk_program()
+        now = 2000000000
+        networks = [
+            "8.6.112", "8.34.70", "8.34.146", "8.35.211",
+            "8.39.125", "8.39.204", "8.39.214", "8.47.69",
+            "162.159.192", "162.159.195", "188.114.96",
+            "188.114.97", "188.114.98", "188.114.99",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            seen = pathlib.Path(directory) / "seen.txt"
+            history = pathlib.Path(directory) / "history.tsv"
+            seen.write_text("8.35.211.1\\n")
+            rows = []
+            # Eight durable observations make this network reliable enough
+            # to spend one fewer probe; four observations with one success
+            # make the next network deserving of one additional probe.
+            for host in (10, 10, 11, 12, 13, 14, 15, 16):
+                ip = f"8.6.112.{host}"
+                rows.append(f"{now}\\t{ip}\\t{ip}:2408\\ttrue\\ttrue\\t20\\t30\\t0.0\\ttrue\\tUS\\tSJC\\tUS")
+            for host, ok in ((10, True), (11, False), (12, False), (13, False)):
+                ip = f"8.34.70.{host}"
+                flag = "true" if ok else "false"
+                rows.append(f"{now}\\t{ip}\\t{ip}:2408\\t{flag}\\t{flag}\\t20\\t30\\t0.0\\ttrue\\tUS\\tSJC\\tUS")
+            history.write_text("\\n".join(rows) + "\\n")
+            targets = self.generate_full(program, seen, history, now, 3)
+            self.assertEqual(len(targets), 42)
+            self.assertEqual(len(set(targets)), 42)
+            self.assertNotIn("8.35.211.1/32", targets)
+            counts = {
+                network: sum(target.startswith(network + ".") for target in targets)
+                for network in networks
+            }
+            self.assertEqual(counts["8.6.112"], 2)
+            self.assertEqual(counts["8.34.70"], 4)
+            for network in networks[2:]:
+                self.assertEqual(counts[network], 3)
+
     def test_scan_flow_has_two_fast_rounds_before_full_scan(self):
         start = self.source.index("scan_candidate()")
         end = self.source.index("\nprepare_tunnel_config()", start)
