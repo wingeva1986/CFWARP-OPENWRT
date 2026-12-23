@@ -23,5 +23,11 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_quick_scan_flow.py' -v
       - name: Test WARPSCOUT flags
         run: python -m unittest discover -s tests -p 'test_scout_flags.py' -v
+      - name: Test static project invariants
+        run: python -m unittest discover -s tests -p 'test_static.py' -v
+      - name: Test API adapter
+        run: sh tests/test_api.sh
+      - name: Test watchdog behavior
+        run: sh tests/test_watchdog.sh
       - name: Verify patched WARPSCOUT build
         run: sh tests/test_warpscout_patch.sh
