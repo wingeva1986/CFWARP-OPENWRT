@@ -494,7 +494,9 @@ record_candidate_metrics() {
 	case "$now" in ''|*[!0-9]*|0) return 1 ;; esac
 	temp_history="$STATE_DIR/.endpoint-history-tmp"
 	{
-		[ ! -s "$HISTORY_FILE" ] || tail -n 4096 "$HISTORY_FILE" 2>/dev/null
+		if [ -s "$HISTORY_FILE" ]; then
+			tail -n 4096 "$HISTORY_FILE" 2>/dev/null || return 1
+		fi
 		awk -F '\t' -v ts="$now" '
 			function valid_ip(s, n, a, i) {
 				n = split(s, a, ".")
