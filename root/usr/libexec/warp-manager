@@ -572,35 +572,70 @@ accept_scanned_candidate() {
 make_quick_targets() {
 	seen_file=$1
 	seed=$(( $(date +%s 2>/dev/null || printf '1') + $$ + $2 * 7919 ))
+	now=$(date +%s 2>/dev/null || printf '0')
 	awk -v seed="$seed" '
 		BEGIN {
 			srand(seed)
 			networks[1] = "8.35.211"
 			networks[2] = "8.39.125"
 			networks[3] = "8.47.69"
-		}
-		{
-			gsub(/[[:space:]]/, "")
-			if ($0 != "") used[$0] = 1
+			seen_path = ARGV[1]
+			history_path = ARGV[2]
+			now = ARGV[3] + 0
+			ARGV[1] = ARGV[2] = ARGV[3] = ""
+			while ((getline line < seen_path) > 0) {
+				gsub(/[[:space:]]/, "", line)
+				if (line != "") used[line] = 1
+			}
+			close(seen_path)
+			if (history_path != "") {
+				while ((getline line < history_path) > 0) {
+					n = split(line, fields, "\\t")
+					if (n != 12 || fields[4] != "true" || fields[5] != "true") continue
+					ts = fields[1] + 0
+					age = now - ts
+					if (ts <= 0 || age < 0 || age > 604800) continue
+					ip = fields[2]
+					for (j = 1; j <= 3; j++) {
+						if (index(ip, networks[j] ".") != 1) continue
+						rtt = (fields[9] == "true" ? fields[7] : fields[6]) + 0
+						loss = fields[8] + 0
+						score = (604800 - age) / 60 - rtt - loss * 1000
+						if (!(ip in used) && (best_score[j] == "" || score > best_score[j])) {
+							best_score[j] = score
+							best_ip[j] = ip
+						}
+					}
+				}
+				close(history_path)
+			}
 		}
 		END {
 			for (i = 1; i <= 3; i++) {
 				found = 0
-				for (attempt = 0; attempt < 1024; attempt++) {
-					host = int(rand() * 254) + 1
-					ip = networks[i] "." host
-					if (!(ip in used)) {
-						used[ip] = 1
-						printf "%s%s/32", (i == 1 ? "" : ","), ip
-						found = 1
-						break
+				# Exploit recent durable observations half the time; preserve
+				# 50% exploration so a previously good IP cannot monopolize scans.
+				if (best_ip[i] != "" && rand() < 0.5) {
+					ip = best_ip[i]
+					found = 1
+				}
+				if (!found) {
+					for (attempt = 0; attempt < 1024; attempt++) {
+						host = int(rand() * 254) + 1
+						ip = networks[i] "." host
+						if (!(ip in used)) {
+							found = 1
+							break
+						}
 					}
 				}
-				if (!found) exit 1
+				if (!found || ip in used) exit 1
+				used[ip] = 1
+				printf "%s%s/32", (i == 1 ? "" : ","), ip
 			}
-			printf "\n"
+			printf "\\n"
 		}
-	' "$seen_file"
+	' "$seen_file" "$HISTORY_FILE" "$now"
 }
 
 scan_candidate() {
