@@ -496,7 +496,7 @@ accept_scanned_candidate() {
 # scanner's internal random sampler.
 make_quick_targets() {
 	seen_file=$1
-	seed=$(( $(date +%s 2>/dev/null || printf '1') + $ + $2 * 7919 ))
+	seed=$(( $(date +%s 2>/dev/null || printf '1') + $$ + $2 * 7919 ))
 	awk -v seed="$seed" '
 		BEGIN {
 			srand(seed)
@@ -539,8 +539,8 @@ scan_candidate() {
 		return 0
 	fi
 	if [ "$CFG_SCAN_SAMPLE" -gt 1 ]; then
-		temp_quick_seen="$STATE_DIR/.warp-quick-seen.$"
-		temp_quick_first="$STATE_DIR/.warp-quick-first.$"
+		temp_quick_seen="$STATE_DIR/.warp-quick-seen.$$"
+		temp_quick_first="$STATE_DIR/.warp-quick-first.$$"
 		: >"$temp_quick_seen" || return 1
 		chmod 600 "$temp_quick_seen" || return 1
 		quick_targets=$(make_quick_targets "$temp_quick_seen" 1) || return 1
