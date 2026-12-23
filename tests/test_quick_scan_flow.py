@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Regression tests for the two-round, non-overlapping fast scan."""
+
+import pathlib
+import re
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MANAGER = ROOT / "root/usr/libexec/warp-manager"
+
+
+class QuickScanTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = MANAGER.read_text()
+
+    def test_manager_shell_syntax(self):
+        result = subprocess.run(["sh", "-n", str(MANAGER)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def awk_program(self):
+        start = self.source.index("make_quick_targets()")
+        end = self.source.index("\nscan_candidate()", start)
+        function = self.source[start:end]
+        match = re.search(r"""awk -v seed="\$seed" '\n(.*?)\n\t' "\$seen_file" """, function, re.S)
+        self.assertIsNotNone(match, "quick target AWK program not found")
+        return match.group(1)
+
+    def generate(self, program, seen_file, seed):
+        result = subprocess.run(
+            ["awk", "-v", f"seed={seed}", program, str(seen_file)],
+            capture_output=True, text=True, check=True,
+        )
+        return result.stdout.strip().split(",")
+
+    def test_three_targets_per_round_and_no_overlap(self):
+        program = self.awk_program()
+        with tempfile.TemporaryDirectory() as directory:
+            seen = pathlib.Path(directory) / "seen.txt"
+            seen.write_text("")
+            first = self.generate(program, seen, 12345)
+            self.assertEqual(len(first), 3)
+            expected = ("8.35.211.", "8.39.125.", "8.47.69.")
+            for candidate, prefix in zip(first, expected):
+                self.assertTrue(candidate.startswith(prefix), candidate)
+                self.assertTrue(candidate.endswith("/32"), candidate)
+                host = int(candidate.rsplit(".", 1)[1].split("/", 1)[0])
+                self.assertGreaterEqual(host, 1)
+                self.assertLessEqual(host, 254)
+
+            seen.write_text("".join(item.removesuffix("/32") + "\n" for item in first))
+            second = self.generate(program, seen, 98765)
+            self.assertEqual(len(second), 3)
+            self.assertTrue(set(first).isdisjoint(second))
+            for candidate, prefix in zip(second, expected):
+                self.assertTrue(candidate.startswith(prefix), candidate)
+
+    def test_scan_flow_has_two_fast_rounds_before_full_scan(self):
+        start = self.source.index("scan_candidate()")
+        end = self.source.index("\nprepare_tunnel_config()", start)
+        flow = self.source[start:end]
+        self.assertEqual(flow.count("run_endpoint_scan 1 "), 2)
+        full_scan = flow.index('run_endpoint_scan "$CFG_SCAN_SAMPLE"')
+        self.assertLess(flow.index("Fast endpoint scan round 1"), full_scan)
+        self.assertLess(flow.index("Fast endpoint scan round 2"), full_scan)
+
+    def test_requested_fast_subnets_are_the_only_fast_subnets(self):
+        self.assertIn(
+            "SCOUT_FAST_TARGETS='8.35.211.0/24,8.39.125.0/24,8.47.69.0/24'",
+            self.source,
+        )
+        self.assertNotIn("162.159.192.0/24", self.source)
+        self.assertNotIn("188.114.96.0/24", self.source)
+        self.assertNotIn("188.114.97.0/24", self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()
