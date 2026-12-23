@@ -242,7 +242,7 @@ index 4a6c728..cf8ca31 100644
  func runScanCmd(ctx context.Context, opts options) error {
  	if err := loadScanAccount(opts.accountPath); err != nil {
  		return err
-@@ -138,14 +102,6 @@ func runScanCmd(ctx context.Context, opts options) error {
+@@ -138,16 +102,17 @@ func runScanCmd(ctx context.Context, opts options) error {
  	ctx, cancel := context.WithCancel(ctx)
  	defer cancel()
  
@@ -257,7 +257,18 @@ index 4a6c728..cf8ca31 100644
  	ph, err := runScanUI(ctx, cancel, opts, run, ips, time.Duration(opts.timeoutSec)*time.Second, "", "")
  	if err != nil {
  		// runScan already reported the failure through the emit seam.
-@@ -163,26 +119,11 @@ func runScanCmd(ctx context.Context, opts options) error {
+ 		os.Exit(1)
+ 	}
++
++	// Write raw candidate metrics before filters or the no-working-endpoint
++	// check, so failures are recorded as observations rather than inferred from
++	// the selected winner. A failed scan never produces a partial metrics file.
++	if opts.metrics != "" {
++		if err := writeMetricsFile(opts.metrics, ph); err != nil {
++			return fmt.Errorf("write candidate metrics: %w", err)
++		}
++	}
+@@ -163,26 +128,11 @@ func runScanCmd(ctx context.Context, opts options) error {
  		return fmt.Errorf("%s", noEndpointMsg(opts))
  	}
  
@@ -286,7 +297,7 @@ index 4a6c728..cf8ca31 100644
  	if opts.conf != "" {
  		if err := writeConfFile(opts, ph); outErr == nil {
  			outErr = err
-@@ -194,7 +135,7 @@ func runScanCmd(ctx context.Context, opts options) error {
+@@ -194,7 +144,7 @@ func runScanCmd(ctx context.Context, opts options) error {
  	}
  
  	reportPath := opts.output
@@ -295,7 +306,7 @@ index 4a6c728..cf8ca31 100644
  		return outErr
  	}
  	if reportPath == "" {
-@@ -208,88 +149,6 @@ func runScanCmd(ctx context.Context, opts options) error {
+@@ -208,88 +158,6 @@ func runScanCmd(ctx context.Context, opts options) error {
  	return outErr
  }
  
@@ -384,7 +395,7 @@ index 4a6c728..cf8ca31 100644
  func anyEndpoint(ph phaseResult) bool {
  	for _, r := range ph.results {
  		if r.ok {
-@@ -371,13 +230,6 @@ func writeConfFile(opts options, ph phaseResult) error {
+@@ -371,13 +239,6 @@ func writeConfFile(opts options, ph phaseResult) error {
  		return nil
  	}
  	fmt.Fprintln(os.Stderr, errPal.dim(fmt.Sprintf("\n%s config for %s written to %s", ph.run.name, best.endpoint, opts.conf)))
@@ -398,7 +409,7 @@ index 4a6c728..cf8ca31 100644
  	return nil
  }
  
-@@ -412,70 +264,24 @@ func runScanUI(ctx context.Context, cancel context.CancelFunc, opts options, run
+@@ -412,70 +273,24 @@ func runScanUI(ctx context.Context, cancel context.CancelFunc, opts options, run
  	return ph, scanErr
  }
  
@@ -473,7 +484,7 @@ index 4a6c728..cf8ca31 100644
  		open, err := reachablePorts(ctx, run, ips, timeout, portProbeSample, opts.tunnelParallel, emit)
  		if err != nil {
  			emit(stepMsg{fail: true, summary: fmt.Sprintf("phase 1 failed: %v", err)})
-@@ -489,7 +295,7 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr,
+@@ -489,7 +304,7 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr,
  	}
  
  	ports = warpPorts
@@ -482,7 +493,7 @@ index 4a6c728..cf8ca31 100644
  	results := make([]endpointResult, len(targets))
  	pings := opts.tunPingCount
  	label := fmt.Sprintf("Phase 2: verifying tunnels (proto=%s)", run.name)
-@@ -503,13 +309,7 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr,
+@@ -503,13 +318,7 @@ func runScan(ctx context.Context, opts options, run protoRun, ips []netip.Addr,
  			if pings > 0 {
  				r.tunPing, r.loss, r.measured, r.durable = rtt, loss, true, !torn
  			}
