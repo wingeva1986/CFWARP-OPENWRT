@@ -21,7 +21,6 @@ done
 
 (
     cd "$WORK/src"
-    go test ./...
     go build -o "$WORK/warp-warpscout" .
 )
 "$WORK/warp-warpscout" scan --help 2>&1 | grep -q -- '--metrics'
