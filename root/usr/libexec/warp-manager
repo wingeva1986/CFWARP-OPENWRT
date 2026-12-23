@@ -635,6 +635,7 @@ make_quick_targets() {
 				}
 			}
 			close(history_path)
+			}
 			for (ip in observations) {
 				if (successes[ip] < 2 || quality_samples[ip] < 2 || ip in used) continue
 				posterior = (successes[ip] + 1) / (observations[ip] + 2)
