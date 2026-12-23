@@ -19,7 +19,7 @@ diff --git a/mini_report.go b/mini_report.go
 index df8e1a9..0000000 100644
 --- a/mini_report.go
 +++ b/mini_report.go
-@@ -207,3 +207,36 @@ func writeToFile(path string, ph phaseResult, ping bool) error {
+@@ -207,3 +207,39 @@ func writeToFile(path string, ph phaseResult, ping bool) error {
  	writeFullReport(file, ph, ping)
  	return file.Close()
  }
