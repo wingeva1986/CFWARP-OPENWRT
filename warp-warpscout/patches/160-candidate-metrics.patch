@@ -19,45 +19,43 @@ diff --git a/mini_report.go b/mini_report.go
 index df8e1a9..0000000 100644
 --- a/mini_report.go
 +++ b/mini_report.go
-@@ -207,3 +207,27 @@ func writeToFile(path string, ph phaseResult, ping bool) error {
- 	writeFullReport(file, ph, ping)
- 	return file.Close()
- }
+@@ -207,3 +207,36 @@ func writeToFile(path string, ph phaseResult, ping bool) error {
+	writeFullReport(file, ph, ping)
+	return file.Close()
+}
 +
-+// writeMetricsFile emits one stable, tab-separated row for every probed IP,
-+// including failed candidates. The format is intentionally independent of the
-+// human-readable report and contains no user-controlled free-form fields.
-+//
++// writeMetricsFile atomically emits one tab-separated row per probed IP,
++// including failed candidates; it is independent of the human report.
 +// Columns: ip, endpoint, handshake_ok, durable, endpoint_ping_ms,
 +// tunnel_ping_ms, loss_ratio, tunnel_ping_measured, country, colo, country_iso.
++
 +func writeMetricsFile(path string, ph phaseResult) error {
-	tmpPath := path + ".tmp"
-	file, err := os.Create(tmpPath)
-	if err != nil {
-		return err
-	}
-	for _, result := range ph.results {
-		if _, err := fmt.Fprintf(file, "%s\t%s\t%t\t%t\t%d\t%d\t%.6f\t%t\t%s\t%s\t%s\n",
-			result.ip.String(), result.endpoint, result.ok, result.durable,
-			result.epPing.Milliseconds(), result.tunPing.Milliseconds(),
-			result.loss, result.measured, result.exit.loc, result.exit.colo,
-			result.exit.coloISO); err != nil {
-			_ = file.Close()
-			_ = os.Remove(tmpPath)
-			return err
-		}
-	}
-	if err := file.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	return nil
-}
-
++	tmpPath := path + ".tmp"
++	file, err := os.Create(tmpPath)
++	if err != nil {
++		return err
++	}
++	for _, result := range ph.results {
++		if _, err := fmt.Fprintf(file, "%s\t%s\t%t\t%t\t%d\t%d\t%.6f\t%t\t%s\t%s\t%s\n",
++			result.ip.String(), result.endpoint, result.ok, result.durable,
++			result.epPing.Milliseconds(), result.tunPing.Milliseconds(),
++			result.loss, result.measured, result.exit.loc, result.exit.colo,
++			result.exit.coloISO); err != nil {
++			_ = file.Close()
++			_ = os.Remove(tmpPath)
++			return err
++		}
++	}
++	if err := file.Close(); err != nil {
++		_ = os.Remove(tmpPath)
++		return err
++	}
++	if err := os.Rename(tmpPath, path); err != nil {
++		_ = os.Remove(tmpPath)
++		return err
++	}
++	return nil
++}
 diff --git a/main.go b/main.go
 index 4a6c728..0000000 100644
 --- a/main.go
