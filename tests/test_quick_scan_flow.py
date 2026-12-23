@@ -25,7 +25,7 @@ class QuickScanTests(unittest.TestCase):
         function = self.source[start:end]
         marker = 'awk -v seed="$seed" \''
         awk_start = function.index(marker) + len(marker)
-        awk_end = function.index('\n\t\' "$seen_file"', awk_start)
+        awk_end = function.index("\n\t' ", awk_start)
         return function[awk_start:awk_end]
 
     def generate(self, program, seen_file, seed):
