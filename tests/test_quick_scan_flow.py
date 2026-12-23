@@ -83,11 +83,11 @@ class QuickScanTests(unittest.TestCase):
 
     def full_awk_program(self):
         start = self.source.index("make_full_scan_targets() {")
-        end = self.source.index("\\nscan_candidate() {", start)
+        end = self.source.index("\nscan_candidate() {", start)
         function = self.source[start:end]
         marker = 'awk -v seed="$seed" \''
         awk_start = function.index(marker) + len(marker)
-        awk_end = function.index("\\n\\t' \"$seen_file\"", awk_start)
+        awk_end = function.index("\n\t' \"$seen_file\"", awk_start)
         return function[awk_start:awk_end]
 
     def generate_full(self, program, seen_file, history_file, now, base, seed=12345):
@@ -110,19 +110,19 @@ class QuickScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             seen = pathlib.Path(directory) / "seen.txt"
             history = pathlib.Path(directory) / "history.tsv"
-            seen.write_text("8.35.211.1\\n")
+            seen.write_text("8.35.211.1\n")
             rows = []
             # Eight durable observations make this network reliable enough
             # to spend one fewer probe; four observations with one success
             # make the next network deserving of one additional probe.
             for host in (10, 10, 11, 12, 13, 14, 15, 16):
                 ip = f"8.6.112.{host}"
-                rows.append(f"{now}\\t{ip}\\t{ip}:2408\\ttrue\\ttrue\\t20\\t30\\t0.0\\ttrue\\tUS\\tSJC\\tUS")
+                rows.append(f"{now}\t{ip}\t{ip}:2408\ttrue\ttrue\t20\t30\t0.0\ttrue\tUS\tSJC\tUS")
             for host, ok in ((10, True), (11, False), (12, False), (13, False)):
                 ip = f"8.34.70.{host}"
                 flag = "true" if ok else "false"
-                rows.append(f"{now}\\t{ip}\\t{ip}:2408\\t{flag}\\t{flag}\\t20\\t30\\t0.0\\ttrue\\tUS\\tSJC\\tUS")
-            history.write_text("\\n".join(rows) + "\\n")
+                rows.append(f"{now}\t{ip}\t{ip}:2408\t{flag}\t{flag}\t20\t30\t0.0\ttrue\tUS\tSJC\tUS")
+            history.write_text("\n".join(rows) + "\n")
             targets = self.generate_full(program, seen, history, now, 3)
             self.assertEqual(len(targets), 42)
             self.assertEqual(len(set(targets)), 42)
