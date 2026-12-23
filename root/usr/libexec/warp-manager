@@ -510,16 +510,18 @@ make_quick_targets() {
 		}
 		END {
 			for (i = 1; i <= 3; i++) {
+				found = 0
 				for (attempt = 0; attempt < 1024; attempt++) {
 					host = int(rand() * 254) + 1
 					ip = networks[i] "." host
 					if (!(ip in used)) {
 						used[ip] = 1
 						printf "%s%s/32", (i == 1 ? "" : ","), ip
+						found = 1
 						break
 					}
 				}
-				if (!(ip in used)) exit 1
+				if (!found) exit 1
 			}
 			printf "\n"
 		}
