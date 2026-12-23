@@ -2,7 +2,6 @@
 """Regression tests for the two-round, non-overlapping fast scan."""
 
 import pathlib
-import re
 import subprocess
 import tempfile
 import unittest
@@ -24,9 +23,10 @@ class QuickScanTests(unittest.TestCase):
         start = self.source.index("make_quick_targets()")
         end = self.source.index("\nscan_candidate()", start)
         function = self.source[start:end]
-        match = re.search(r"""awk -v seed="\$seed" '\n(.*?)\n\t' "\$seen_file" """, function, re.S)
-        self.assertIsNotNone(match, "quick target AWK program not found")
-        return match.group(1)
+        marker = 'awk -v seed="$seed" \''
+        awk_start = function.index(marker) + len(marker)
+        awk_end = function.index('\n\t\' "$seen_file"', awk_start)
+        return function[awk_start:awk_end]
 
     def generate(self, program, seen_file, seed):
         result = subprocess.run(
