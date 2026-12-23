@@ -204,7 +204,7 @@ PersistentKeepalive = 25
         self.assertIn("--gen-i1 quic", manager)
         self.assertIn('--tunnel-jobs "$SCOUT_JOBS"', manager)
         self.assertIn('SCOUT_JOBS="${WARP_SCOUT_JOBS:-2}"', manager)
-        self.assertIn("SCOUT_FAST_TARGETS='162.159.192.0/24,188.114.96.0/24,188.114.97.0/24'", manager)
+        self.assertIn("SCOUT_FAST_TARGETS='8.35.211.0/24,8.39.125.0/24,8.47.69.0/24'", manager)
         self.assertIn("SCOUT_PING_TARGET='8.8.8.8'", manager)
         self.assertIn('if [ "$CFG_SCAN_SAMPLE" -gt 1 ]', manager)
         self.assertNotIn("INITIAL_SCAN", manager)
