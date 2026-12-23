@@ -181,6 +181,11 @@ class QuickScanTests(unittest.TestCase):
         self.assertIn("rand() < 0.5", manager)
         self.assertIn('set -- "$@" --metrics "$temp_metrics"', manager)
         self.assertIn("SCOUT_METRICS_SUPPORTED", manager)
+        scan_start = manager.index("run_endpoint_scan() {")
+        scan_end = manager.index("accept_scanned_candidate() {", scan_start)
+        scan = manager[scan_start:scan_end]
+        self.assertLess(scan.index('if [ -s "$temp_metrics" ]'), scan.index('[ "$scan_rc" -eq 0 ]'))
+        self.assertIn('"$temp_metrics.tmp"', scan)
 
     def test_requested_fast_subnets_are_the_only_fast_subnets(self):
         self.assertIn(
