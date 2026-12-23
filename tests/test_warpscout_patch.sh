@@ -16,7 +16,7 @@ tar -xzf "$WORK/warpscout.tar.gz" -C "$WORK/src" --strip-components=1
 for patch_file in "$ROOT"/warp-warpscout/patches/*.patch; do
     [ -f "$patch_file" ] || continue
     echo "Applying $(basename "$patch_file")"
-    patch -d "$WORK/src" -p1 --batch --forward < "$patch_file"
+    patch -d "$WORK/src" -p1 --batch --forward --fuzz=0 < "$patch_file"
 done
 
 (
