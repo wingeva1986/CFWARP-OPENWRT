@@ -70,11 +70,12 @@ class QuickScanTests(unittest.TestCase):
     def test_candidate_metrics_and_bounded_history_are_wired(self):
         manager = self.source
         patch = (ROOT / "warp-warpscout/patches/160-candidate-metrics.patch").read_text()
-        self.assertIn('"metrics"', patch)
+        flags_patch = (ROOT / "warp-warpscout/patches/110-minimal-helper.patch").read_text()
+        self.assertIn('"metrics"', flags_patch)
         self.assertIn("writeMetricsFile", patch)
         self.assertIn("result.durable", patch)
         self.assertIn("record_candidate_metrics", manager)
-        self.assertIn("tail -n 4096", manager)
+        self.assertIn("tail -n 1024", manager)
         self.assertIn("chmod 600 \"$temp_history_trim\"", manager)
         self.assertIn("age > 604800", manager)
         self.assertIn("rand() < 0.5", manager)
