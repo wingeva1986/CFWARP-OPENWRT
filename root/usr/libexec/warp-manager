@@ -57,6 +57,7 @@ temp_quick_first=
 temp_metrics=
 temp_history=
 temp_history_trim=
+temp_optimize_seen=
 AUTO_OPTIMIZE=0
 OPTIMIZE_ENDPOINT=
 config_swapped=0
@@ -94,6 +95,7 @@ cleanup() {
 	[ -z "$temp_metrics" ] || rm -f -- "$temp_metrics" "$temp_metrics.tmp"
 	[ -z "$temp_history" ] || rm -f -- "$temp_history"
 	[ -z "$temp_history_trim" ] || rm -f -- "$temp_history_trim"
+	[ -z "$temp_optimize_seen" ] || rm -f -- "$temp_optimize_seen"
 	rm -f -- "$FORCE_START_FILE" 2>/dev/null || true
 	if [ "$lock_held" -eq 1 ]; then
 		rm -f -- "$LOCK_DIR/pid" 2>/dev/null || true
@@ -829,9 +831,14 @@ scan_candidate() {
 	if [ "$AUTO_OPTIMIZE" -eq 1 ]; then
 		current_ip=${OPTIMIZE_ENDPOINT%:*}
 		is_ipv4_address "$current_ip" || return 1
-		optimize_targets="$SCOUT_FAST_TARGETS,$current_ip/32"
-		backend_note "Latency optimization: current $OPTIMIZE_ENDPOINT, sample $CFG_SCAN_SAMPLE, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
-		run_endpoint_scan "$CFG_SCAN_SAMPLE" "$optimize_targets" || return 1
+		temp_optimize_seen="$STATE_DIR/.warp-optimize-seen.$"
+		printf '%s\\n' "$current_ip" >"$temp_optimize_seen" || return 1
+		optimize_targets=$(make_quick_targets "$temp_optimize_seen" 3) || return 1
+		optimize_targets="$optimize_targets,$current_ip/32"
+		backend_note "Latency optimization: compare current $OPTIMIZE_ENDPOINT against three history-guided /32 candidates"
+		run_endpoint_scan 1 "$optimize_targets" || return 1
+		rm -f -- "$temp_optimize_seen"
+		temp_optimize_seen=
 		accept_scanned_candidate
 		return 0
 	fi
@@ -856,13 +863,18 @@ scan_candidate() {
 			accept_scanned_candidate
 			return 0
 		fi
-		backend_note "Both fast rounds found no suitable endpoint; starting the full 14-subnet scan"
-		rm -f -- "$temp_quick_seen" "$temp_quick_first"
-		temp_quick_seen=
+		backend_note "Both fast rounds found no suitable endpoint; starting the history-weighted full 14-subnet scan"
+		rm -f -- "$temp_quick_first"
 		temp_quick_first=
 	fi
-	backend_note "Endpoint scan: sample $CFG_SCAN_SAMPLE, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
-	run_endpoint_scan "$CFG_SCAN_SAMPLE" || return 1
+	full_seen=/dev/null
+	[ -z "$temp_quick_seen" ] || full_seen="$temp_quick_seen"
+	full_targets=$(make_full_scan_targets "$CFG_SCAN_SAMPLE" "$full_seen") || return 1
+	full_target_count=$(printf '%s\\n' "$full_targets" | awk -F, '{print NF}')
+	backend_note "Adaptive full scan: $full_target_count unique /32 candidates across 14 pools (base sample $CFG_SCAN_SAMPLE, history-weighted)"
+	run_endpoint_scan 1 "$full_targets" || return 1
+	[ -z "$temp_quick_seen" ] || rm -f -- "$temp_quick_seen"
+	temp_quick_seen=
 	accept_scanned_candidate
 }
 
