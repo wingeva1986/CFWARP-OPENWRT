@@ -185,6 +185,8 @@ apk del warp-warpscout
 - `warp-awg/`：包含用户空间版 AmneziaWG 及精简 UAPI 控制器的 OpenWrt 构建配方。
 - `warp-warpscout/`：包含专用临时辅助程序的构建配方，该程序用于注册 WARP 账户及检测 AWG Endpoint。
 
+自适应 Endpoint 扫描已加入逐候选指标采集、持久历史、按网段动态抽样及 Watchdog 历史候选比较。**启用该功能需要从当前分支重新编译 `warp-warpscout` r6**；旧 Release 中的辅助程序不支持指标接口，管理器会自动检测并回退到兼容扫描模式。实现细节和抽样规则见 [`docs/adaptive-endpoint-scan.md`](docs/adaptive-endpoint-scan.md)。
+
 运行测试：
 
 ```sh
