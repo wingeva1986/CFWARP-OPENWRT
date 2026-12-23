@@ -147,7 +147,7 @@ class QuickScanTests(unittest.TestCase):
                 "8.39.125.3", "8.39.125.4",
                 "8.47.69.5", "8.47.69.6",
             ]
-            seen.write_text("\\n".join(excluded) + "\\n")
+            seen.write_text("\n".join(excluded) + "\n")
             history.write_text("")
             targets = self.generate_full(program, seen, history, now, 256)
             self.assertEqual(len(targets), 3584 - len(excluded))
