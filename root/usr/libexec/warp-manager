@@ -592,6 +592,8 @@ make_quick_targets() {
 	seen_file=$1
 	seed=$(( $(date +%s 2>/dev/null || printf '1') + $$ + $2 * 7919 ))
 	now=$(date +%s 2>/dev/null || printf '0')
+	history_input="$HISTORY_FILE"
+	[ -r "$history_input" ] || history_input=/dev/null
 	awk -v seed="$seed" '
 		BEGIN {
 			srand(seed)
@@ -610,24 +612,46 @@ make_quick_targets() {
 			if (history_path != "") {
 				while ((getline line < history_path) > 0) {
 					n = split(line, fields, "\t")
-					if (n != 12 || fields[4] != "true" || fields[5] != "true") continue
+					if (n != 12) continue
 					ts = fields[1] + 0
 					age = now - ts
 					if (ts <= 0 || age < 0 || age > 604800) continue
 					ip = fields[2]
+					host_part = ip
 					for (j = 1; j <= 3; j++) {
-						if (index(ip, networks[j] ".") != 1) continue
-						rtt = (fields[9] == "true" ? fields[7] : fields[6]) + 0
-						loss = fields[8] + 0
-						score = (604800 - age) / 60 - rtt - loss * 1000
-						if (!(ip in used) && (best_score[j] == "" || score > best_score[j])) {
-							best_score[j] = score
-							best_ip[j] = ip
+						prefix = networks[j] "."
+						if (index(ip, prefix) != 1) continue
+						host_part = substr(ip, length(prefix) + 1)
+						if (host_part !~ /^[0-9]+$/ || host_part < 1 || host_part > 254) continue
+						observations[ip]++
+						if (fields[4] == "true" && fields[5] == "true") {
+							successes[ip]++
+							rtt = (fields[9] == "true" ? fields[7] : fields[6]) + 0
+							latency_sum[ip] += rtt
+							loss_sum[ip] += fields[8] + 0
+							quality_samples[ip]++
 						}
+						if (ts > last_seen[ip]) last_seen[ip] = ts
+				}
+			}
+			close(history_path)
+			for (ip in observations) {
+				if (successes[ip] < 2 || quality_samples[ip] < 2 || ip in used) continue
+				posterior = (successes[ip] + 1) / (observations[ip] + 2)
+				if (posterior < 0.70) continue
+				age = now - last_seen[ip]
+				avg_rtt = latency_sum[ip] / quality_samples[ip]
+				avg_loss = loss_sum[ip] / quality_samples[ip]
+				score = posterior * 10000 + (604800 - age) / 60 - avg_rtt - avg_loss * 1000
+				for (j = 1; j <= 3; j++) {
+					if (index(ip, networks[j] ".") == 1 &&
+						(best_score[j] == "" || score > best_score[j])) {
+						best_score[j] = score
+						best_ip[j] = ip
 					}
 				}
-				close(history_path)
 			}
+			
 		}
 		END {
 			for (i = 1; i <= 3; i++) {
@@ -654,7 +678,7 @@ make_quick_targets() {
 			}
 			printf "\n"
 		}
-	' "$seen_file" "$HISTORY_FILE" "$now"
+	' "$seen_file" "$history_input" "$now"
 }
 
 scan_candidate() {
