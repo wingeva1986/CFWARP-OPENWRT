@@ -498,7 +498,7 @@ record_candidate_metrics() {
 				n = split(s, a, ".")
 				if (n != 4) return 0
 				for (i = 1; i <= 4; i++) {
-					if (a[i] !~ /^[0-9]+$/ || a[i] > 255) return 0
+					if (a[i] !~ /^[0-9]+$/ || (a[i] + 0) > 255) return 0
 				}
 				return 1
 			}
@@ -622,7 +622,8 @@ make_quick_targets() {
 						prefix = networks[j] "."
 						if (index(ip, prefix) != 1) continue
 						host_part = substr(ip, length(prefix) + 1)
-						if (host_part !~ /^[0-9]+$/ || host_part < 1 || host_part > 254) continue
+						host_num = host_part + 0
+						if (host_part !~ /^[0-9]+$/ || host_num < 1 || host_num > 254) continue
 						observations[ip]++
 						if (fields[4] == "true" && fields[5] == "true") {
 							successes[ip]++
