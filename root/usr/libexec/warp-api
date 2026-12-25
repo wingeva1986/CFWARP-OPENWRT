@@ -1,10 +1,11 @@
 #!/bin/sh
 
-# Minimal adapter used only to remove the current AWG device from Cloudflare.
+# 极简适配器：仅用于从 Cloudflare 注销当前 AWG 设备。
 set -u
 umask 077
 
-API_BASE="${WARP_API_BASE:-https://api.cloudflareclient.com/v0a4005/reg}"
+# 与注册路径（warp-warpscout 补丁）保持同一 API 主机，避免注销请求被旧域名拒绝。
+API_BASE="${WARP_API_BASE:-https://api.devices.cloudflare.com/v0a4005/reg}"
 CLIENT_VERSION="a-6.11-2223"
 USER_AGENT="okhttp/3.12.1"
 CURL_BIN="${WARP_CURL_BIN:-/usr/bin/curl}"
@@ -16,8 +17,19 @@ response_file=
 cleanup() {
 	[ -z "$error_file" ] || rm -f -- "$error_file"
 	[ -z "$response_file" ] || rm -f -- "$response_file"
+	error_file=
+	response_file=
 }
-trap cleanup EXIT HUP INT TERM
+
+on_signal() {
+	cleanup
+	trap - EXIT HUP INT TERM
+	exit "$1"
+}
+trap cleanup EXIT
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
 
 fail() {
 	printf '%s\n' "$1" >&2

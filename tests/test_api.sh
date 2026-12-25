@@ -24,9 +24,9 @@ error=$(WARP_CURL_BIN="$mock_curl" WARP_JSONFILTER_BIN="$mock_jsonfilter" \
 [ "$error" = invalid_registration ]
 
 if "$api" register >/dev/null 2>&1; then
-	echo 'removed registration action is still accepted' >&2
+	echo '已移除的注册操作仍被接受' >&2
 	exit 1
 fi
 
 rm -f "$test_dir/awg-account.json" "$test_dir/malicious.json"
-printf '%s\n' 'API adapter tests: OK'
+printf '%s\n' 'API 适配器测试通过'

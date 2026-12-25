@@ -1,0 +1,542 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-warp 4.2.0\n"
+"PO-Revision-Date: 2026-12-23 00:00+0800\n"
+"Last-Translator: luci-app-warp contributors\n"
+"Language-Team: Chinese (Simplified)\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:44
+msgid "A network error occurred while contacting Cloudflare."
+msgstr "与 Cloudflare 通信时发生网络错误。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:36
+msgid "A required package is missing."
+msgstr "缺少必需的软件包。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:154
+msgid "Accept and connect"
+msgstr "接受并连接"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:35
+msgid "Another WARP operation is already in progress."
+msgstr "另一个 WARP 操作正在进行中。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:146
+#: htdocs/luci-static/resources/view/warp/overview.js:164
+msgid "Cancel"
+msgstr "取消"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:40
+msgid "Cloudflare API name resolution failed."
+msgstr "Cloudflare API 域名解析失败。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:140
+msgid "Cloudflare privacy policy"
+msgstr "Cloudflare 隐私政策"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:46
+msgid "Cloudflare rejected the registration request."
+msgstr "Cloudflare 拒绝了注册请求。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:49
+msgid "Cloudflare returned an incomplete or invalid response."
+msgstr "Cloudflare 返回了不完整或无效的响应。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:48
+msgid "Cloudflare returned an unexpected HTTP status."
+msgstr "Cloudflare 返回了意外的 HTTP 状态码。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:45
+msgid "Cloudflare temporarily rate-limited registration requests."
+msgstr "Cloudflare 暂时限制了注册请求的频率。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:134
+msgid "Cloudflare terms of use"
+msgstr "Cloudflare 使用条款"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:89
+msgid "Cloudflare terms were not accepted."
+msgstr "未接受 Cloudflare 条款。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:296
+msgid "Comma-separated ISO country codes for Cloudflare entry nodes."
+msgstr "以逗号分隔的 Cloudflare 入口节点 ISO 国家/地区代码。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:127
+#: htdocs/luci-static/resources/view/warp/overview.js:210
+#: htdocs/luci-static/resources/view/warp/overview.js:217
+msgid "Connect WARP"
+msgstr "连接 WARP"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:41
+msgid "Could not connect to the Cloudflare API."
+msgstr "无法连接到 Cloudflare API。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:241
+msgid "Creates a separate WARP interface without changing DNS or firewall. An endpoint route is added only when an upstream interface is selected."
+msgstr "创建独立的 WARP 接口，不修改 DNS 或防火墙。仅当选择了上游接口时才添加端点路由。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:30
+msgid "Disabled"
+msgstr "已停用"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:221
+msgid "Disabling WARP"
+msgstr "正在停用 WARP"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:222
+msgid "Disconnect"
+msgstr "断开连接"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:216
+msgid "Enabling WARP"
+msgstr "正在启用 WARP"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:184
+msgid "Endpoint"
+msgstr "端点"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:272
+msgid "Enter a valid DNS hostname without a scheme or port."
+msgstr "请输入有效的 DNS 主机名（不含协议和端口）。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:31
+msgid "Error"
+msgstr "错误"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:292
+msgid "Exclude Cloudflare node countries"
+msgstr "排除的 Cloudflare 节点国家/地区"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:301
+msgid "Exclude Cloudflare nodes"
+msgstr "排除的 Cloudflare 节点"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:230
+msgid "Find another endpoint"
+msgstr "查找其他端点"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:181
+msgid "Interface"
+msgstr "接口"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:28
+msgid "Interface created"
+msgstr "接口已创建"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:29
+msgid "Interface is up"
+msgstr "接口已启用"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:192
+msgid "Last error"
+msgstr "最近错误"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:255
+msgid "MTU"
+msgstr "MTU"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:265
+msgid "Masking hostname"
+msgstr "伪装主机名"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:72
+msgid "No safe interface name is available."
+msgstr "没有可用的安全接口名称。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:53
+msgid "No suitable WARP endpoint was found. Check /etc/warp/backend.log."
+msgstr "未找到合适的 WARP 端点。请检查 /etc/warp/backend.log。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:26
+msgid "Not configured"
+msgstr "未配置"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:181
+msgid "Not created"
+msgstr "未创建"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:186
+msgid "Observed Cloudflare node"
+msgstr "观测到的 Cloudflare 节点"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:188
+msgid "Observed exit country"
+msgstr "观测到的出口国家/地区"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:334
+msgid "Open interface %s"
+msgstr "打开接口 %s"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:117
+msgid "Operation completed successfully."
+msgstr "操作成功完成。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:279
+msgid "Optional ISO country codes for Cloudflare entry nodes. This does not guarantee the public exit country."
+msgstr "可选的 Cloudflare 入口节点 ISO 国家/地区代码。这并不保证公网出口国家/地区。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:312
+msgid "Optional existing foreign tunnel used only to reach the WARP endpoint. Leave empty for the normal WAN path."
+msgstr "可选：已有的境外隧道，仅用于连接 WARP 端点。留空则走普通 WAN 路径。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:287
+msgid "Optional three-letter Cloudflare node codes."
+msgstr "可选的 Cloudflare 三字母节点代码。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:260
+msgid "Persistent keepalive"
+msgstr "持久保活"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:109
+msgid "Please wait…"
+msgstr "请稍候…"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:248
+msgid "Preferred interface name"
+msgstr "首选接口名"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:121
+msgid "RPC request failed: %s"
+msgstr "RPC 请求失败：%s"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:226
+msgid "Reconnect"
+msgstr "重新连接"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:225
+msgid "Reconnecting WARP"
+msgstr "正在重新连接 WARP"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:27
+msgid "Registering"
+msgstr "注册中"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:152
+msgid "Registering WARP"
+msgstr "正在注册 WARP"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:128
+msgid "Registration connects this router to the third-party Cloudflare service and sends a generated public key and device metadata. No private key is sent."
+msgstr "注册会将本路由器连接到第三方 Cloudflare 服务，并发送生成的公钥和设备元数据。不会发送私钥。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:161
+#: htdocs/luci-static/resources/view/warp/overview.js:172
+#: htdocs/luci-static/resources/view/warp/overview.js:234
+msgid "Remove registration"
+msgstr "移除注册"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:170
+msgid "Removing registration"
+msgstr "正在移除注册"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:276
+msgid "Required Cloudflare node countries"
+msgstr "必需的 Cloudflare 节点国家/地区"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:284
+msgid "Required Cloudflare nodes"
+msgstr "必需的 Cloudflare 节点"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:229
+msgid "Searching for another endpoint"
+msgstr "正在查找其他端点"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:241
+msgid "Settings"
+msgstr "设置"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:244
+msgid "Start automatically"
+msgstr "自动启动"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:180
+msgid "Status"
+msgstr "状态"
+
+msgid "%d ms"
+msgstr "%d 毫秒"
+
+msgid "Tunnel latency"
+msgstr "隧道延迟"
+
+msgid "Latency watchdog"
+msgstr "延迟监控"
+
+msgid "High latency threshold"
+msgstr "高延迟阈值"
+
+msgid "Candidates per subnet"
+msgstr "每个子网的候选数"
+
+msgid "After three consistently slow checks, compares verified endpoints and switches only when another endpoint is selected as the best. Searches run at most once every 30 minutes."
+msgstr "连续三次检查延迟偏高后，会比较已验证的端点，仅当另一个端点被选为最佳时才切换。搜索最多每 30 分钟执行一次。"
+
+msgid "Average tunnel ping in milliseconds that triggers endpoint comparison."
+msgstr "触发端点比较的隧道平均 ping 延迟（毫秒）。"
+
+msgid "More candidates can find a faster endpoint but increase search time and temporary memory use."
+msgstr "更多候选有助于找到更快的端点，但会增加搜索时间和临时内存占用。"
+
+msgid "The latency watchdog setting is invalid."
+msgstr "延迟监控设置无效。"
+
+msgid "The latency threshold is invalid."
+msgstr "延迟阈值无效。"
+
+msgid "The endpoint search cooldown is invalid."
+msgstr "端点搜索冷却时间无效。"
+
+msgid "The latency measurement is invalid."
+msgstr "延迟测量值无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:39
+msgid "System time is invalid. Wait for NTP synchronization and try again."
+msgstr "系统时间无效。请等待 NTP 同步后重试。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:43
+msgid "TLS verification or negotiation with Cloudflare failed."
+msgstr "与 Cloudflare 的 TLS 验证或协商失败。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:51
+msgid "The AmneziaWG configuration is missing or invalid."
+msgstr "AmneziaWG 配置缺失或无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:37
+msgid "The CA certificate bundle is missing."
+msgstr "缺少 CA 证书包。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:42
+msgid "The Cloudflare API request timed out."
+msgstr "Cloudflare API 请求超时。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:47
+msgid "The Cloudflare registration service is temporarily unavailable."
+msgstr "Cloudflare 注册服务暂时不可用。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:38
+msgid "The TUN device is unavailable. Check kmod-tun."
+msgstr "TUN 设备不可用。请检查 kmod-tun。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:50
+msgid "The WARP account is missing or invalid."
+msgstr "WARP 账号缺失或无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:88
+msgid "The WARP manager is unavailable."
+msgstr "WARP 管理器不可用。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:96
+msgid "The WARP operation failed."
+msgstr "WARP 操作失败。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:74
+msgid "The WARP tunnel service could not be started."
+msgstr "无法启动 WARP 隧道服务。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:84
+msgid "The application settings could not be committed."
+msgstr "无法提交应用设置。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:59
+msgid "The automatic start setting is invalid."
+msgstr "自动启动设置无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:61
+msgid "The configured MTU is invalid."
+msgstr "配置的 MTU 无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:62
+msgid "The configured keepalive value is invalid."
+msgstr "配置的保活值无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:71
+msgid "The endpoint scan size is invalid."
+msgstr "端点扫描数量无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:66
+msgid "The excluded Cloudflare node country list is invalid."
+msgstr "排除的 Cloudflare 节点国家/地区列表无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:67
+msgid "The excluded endpoint list is invalid."
+msgstr "排除的端点列表无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:83
+msgid "The generated network configuration is invalid."
+msgstr "生成的网络配置无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:77
+msgid "The interface could not be brought up."
+msgstr "无法启用该接口。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:162
+msgid "The managed interface and local registration secrets will be removed. Other network and firewall settings are not touched."
+msgstr "将移除受管接口和本地注册凭据。不会改动其他网络和防火墙设置。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:73
+msgid "The managed interface is missing."
+msgstr "受管接口缺失。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:79
+msgid "The managed network sections could not be backed up."
+msgstr "无法备份受管的网络配置段。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:63
+msgid "The masking hostname is invalid."
+msgstr "伪装主机名无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:81
+msgid "The network configuration could not be committed."
+msgstr "无法提交网络配置。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:80
+msgid "The network configuration rollback failed."
+msgstr "网络配置回滚失败。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:87
+msgid "The operation lock could not be acquired."
+msgstr "无法获取操作锁。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:60
+msgid "The preferred interface name is invalid."
+msgstr "首选接口名称无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:86
+msgid "The protected registration data could not be saved."
+msgstr "无法保存受保护的注册数据。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:85
+msgid "The protected registration directory could not be created."
+msgstr "无法创建受保护的注册目录。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:90
+msgid "The requested operation is not allowed."
+msgstr "不允许执行所请求的操作。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:64
+msgid "The required Cloudflare node country list is invalid."
+msgstr "必需的 Cloudflare 节点国家/地区列表无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:65
+msgid "The required Cloudflare node list is invalid."
+msgstr "必需的 Cloudflare 节点列表无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:76
+msgid "The selected endpoint did not pass traffic."
+msgstr "所选端点未能通过流量检测。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:58
+msgid "The stored backend name is invalid."
+msgstr "存储的后端名称无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:82
+msgid "The temporary UCI transaction could not be created."
+msgstr "无法创建临时 UCI 事务。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:54
+msgid "The endpoint scanner could not be downloaded."
+msgstr "无法下载端点扫描器。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:56
+msgid "The endpoint scanner could not be unpacked."
+msgstr "无法解包端点扫描器。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:55
+msgid "The endpoint scanner failed its integrity check."
+msgstr "端点扫描器完整性校验失败。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:318
+msgid "The upstream interface cannot be the WARP interface."
+msgstr "上游接口不能是 WARP 接口本身。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:69
+msgid "The upstream interface is unavailable."
+msgstr "上游接口不可用。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:68
+msgid "The upstream interface name is invalid."
+msgstr "上游接口名称无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:70
+msgid "The upstream interface would create a routing loop."
+msgstr "上游接口会造成路由环路。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:57
+msgid "This router architecture is not supported."
+msgstr "不支持此路由器架构。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:75
+msgid "Timed out waiting for the WARP tunnel interface. Check the system log."
+msgstr "等待 WARP 隧道接口超时。请检查系统日志。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:325
+msgid "Traffic uses the normal route until you select this interface in your routing configuration. Reconnect keeps the current endpoint; endpoint search is a separate action."
+msgstr "在选择此接口之前，流量仍走默认路由。请在你的路由配置中选择该接口。重新连接会保留当前端点；查找端点是一个单独的操作。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:178
+msgid "Unknown"
+msgstr "未知"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:190
+#: htdocs/luci-static/resources/view/warp/overview.js:309
+msgid "Upstream interface"
+msgstr "上游接口"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:252
+msgid "Use 1–15 letters, digits or underscores; the first character must not be a digit."
+msgstr "请使用 1–15 个字母、数字或下划线，首字符不能是数字。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:289
+msgid "Use comma-separated three-letter node codes, for example AMS,FRA."
+msgstr "请使用逗号分隔的三字母节点代码，例如 AMS,FRA。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:306
+msgid "Use comma-separated three-letter node codes, for example DME,LED."
+msgstr "请使用逗号分隔的三字母节点代码，例如 DME,LED。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:281
+msgid "Use comma-separated two-letter country codes, for example NL,DE."
+msgstr "请使用逗号分隔的两字母国家/地区代码，例如 NL,DE。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:298
+msgid "Use comma-separated two-letter country codes, for example RU,BY."
+msgstr "请使用逗号分隔的两字母国家/地区代码，例如 RU,BY。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:317
+msgid "Use the logical OpenWrt interface name, up to 15 letters, digits or underscores."
+msgstr "请填写 OpenWrt 逻辑接口名，最多 15 个字母、数字或下划线。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:269
+msgid "Used only in the fake first AWG packet; it does not change DNS."
+msgstr "仅用于伪造的首个 AWG 数据包，不会修改 DNS。"
+
+#: root/usr/share/rpcd/acl.d/luci-app-warp.json:3
+msgid "View and manage the standalone WARP interface"
+msgstr "查看并管理独立的 WARP 接口"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:323
+#: root/usr/share/luci/menu.d/luci-app-warp.json:3
+msgid "WARP"
+msgstr "WARP"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:52
+msgid "WARP registration failed. Check /etc/warp/backend.log."
+msgstr "WARP 注册失败。请检查 /etc/warp/backend.log。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:78
+msgid "netifd could not reload the network configuration."
+msgstr "netifd 无法重新加载网络配置。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:60
+msgid "The managed interface name is invalid."
+msgstr "受管接口名称无效。"
+
+#: htdocs/luci-static/resources/view/warp/overview.js:74
+msgid "The endpoint scan worker count is invalid."
+msgstr "端点扫描工作线程数无效。"

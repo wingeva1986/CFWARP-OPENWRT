@@ -19,6 +19,8 @@ UBUS_BIN="${WARP_UBUS_BIN:-/bin/ubus}"
 JSONFILTER_BIN="${WARP_JSONFILTER_BIN:-/usr/bin/jsonfilter}"
 SCOUT_BIN="${WARP_SCOUT_BIN:-}"
 SCOUT_INSTALLED_BIN="${WARP_SCOUT_INSTALLED_BIN:-/usr/libexec/warp-warpscout}"
+SCOUT_CACHE_BIN="${WARP_SCOUT_CACHE_BIN:-$STATE_DIR/warpscout}"
+SCOUT_CACHE_META="${SCOUT_CACHE_BIN}.meta"
 AWG_GO_BIN="${WARP_AWG_GO_BIN:-/usr/libexec/warp-amneziawg-go}"
 AWG_CTL_BIN="${WARP_AWG_CTL_BIN:-/usr/libexec/warp-awgctl}"
 API_BIN="${WARP_API_BIN:-/usr/libexec/warp-api}"
@@ -31,14 +33,13 @@ CURL_BIN="${WARP_CURL_BIN:-/usr/bin/curl}"
 APK_BIN="${WARP_APK_BIN:-/sbin/apk}"
 SHA256_BIN="${WARP_SHA256_BIN:-/usr/bin/sha256sum}"
 IP_BIN="${WARP_IP_BIN:-/sbin/ip}"
+SYS_CLASS_NET="${WARP_SYS_CLASS_NET:-/sys/class/net}"
 SCOUT_JOBS="${WARP_SCOUT_JOBS:-2}"
-SCOUT_FAST_TARGETS='162.159.192.0/24,188.114.96.0/24,188.114.97.0/24'
+SCOUT_FAST_TARGETS='8.35.211.0/24,8.39.125.0/24,8.47.69.0/24'
 SCOUT_PING_TARGET='8.8.8.8'
 SCOUT_RELEASE_TAG='v4.2.0'
-SCOUT_RELEASE_URL="https://github.com/BAzeRlok/CFWARP-OPENWRT/releases/download/$SCOUT_RELEASE_TAG"
+SCOUT_RELEASE_URL="https://github.com/wingeva1986/CFWARP-OPENWRT/releases/download/$SCOUT_RELEASE_TAG"
 SCOUT_VERSION='0.16.0-r5'
-SCOUT_SHA_AARCH64='bd1c2b54f8b71e3a49fb714a6ff6783522bd1c619963b9456582e48f50a2da1d'
-SCOUT_SHA_A53='3d290248e775c1f71f0a91088a322a4ac419951292837563981b1207969bd500'
 
 lock_held=0
 temp_batch=
@@ -53,12 +54,13 @@ temp_scout_dir=
 AUTO_OPTIMIZE=0
 OPTIMIZE_ENDPOINT=
 config_swapped=0
+force_start_created=0
 STOP_WATCHDOG=1
 START_WATCHDOG=1
 RUNTIME_START_ERROR=interface_up_failed
 
-# OpenWrt images may place apk, BusyBox applets and iproute2 commands in
-# different prefixes. Explicit WARP_* overrides remain authoritative.
+# OpenWrt 镜像可能把 apk、BusyBox 小程序和 iproute2 命令放在不同的目录前缀下。
+# 显式设置的 WARP_* 变量优先级最高。
 if [ -z "${WARP_APK_BIN+x}" ] && [ ! -x "$APK_BIN" ]; then
 	APK_BIN=$(command -v apk 2>/dev/null || true)
 fi
@@ -82,13 +84,26 @@ cleanup() {
 	[ -z "$temp_candidate" ] || rm -f -- "$temp_candidate"
 	[ -z "$temp_old_config" ] || rm -f -- "$temp_old_config"
 	[ -z "$temp_scout_dir" ] || rm -rf -- "$temp_scout_dir"
-	rm -f -- "$FORCE_START_FILE" 2>/dev/null || true
+	if [ "$force_start_created" -eq 1 ]; then
+		rm -f -- "$FORCE_START_FILE" 2>/dev/null || true
+		force_start_created=0
+	fi
 	if [ "$lock_held" -eq 1 ]; then
 		rm -f -- "$LOCK_DIR/pid" 2>/dev/null || true
 		rmdir -- "$LOCK_DIR" 2>/dev/null || true
+		lock_held=0
 	fi
 }
-trap cleanup EXIT HUP INT TERM
+
+on_signal() {
+	cleanup
+	trap - EXIT HUP INT TERM
+	exit "$1"
+}
+trap cleanup EXIT
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
 
 json_escape() {
 	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'
@@ -117,7 +132,7 @@ dependency_missing() {
 	missing=${1:-unknown}
 	mkdir -p "$STATE_DIR" 2>/dev/null || true
 	chmod 700 "$STATE_DIR" 2>/dev/null || true
-	printf '[%s] Missing executable or file: %s\n' \
+	printf '[%s] 缺少可执行文件或文件：%s\n' \
 		"$(date -u '+%Y-%m-%d %H:%M:%S UTC' 2>/dev/null || printf unknown)" \
 		"$missing" >>"$BACKEND_LOG" 2>/dev/null || true
 	chmod 600 "$BACKEND_LOG" 2>/dev/null || true
@@ -165,6 +180,16 @@ detect_architecture() {
 	printf '%s\n' "$architecture"
 }
 
+scout_cache_valid() {
+	[ -x "$SCOUT_CACHE_BIN" ] && [ -r "$SCOUT_CACHE_META" ] || return 1
+	IFS=' ' read -r cached_version cached_arch cached_sha <"$SCOUT_CACHE_META" || return 1
+	[ "$cached_version" = "$SCOUT_VERSION" ] || return 1
+	[ "$cached_arch" = "$architecture" ] || return 1
+	[ -n "$cached_sha" ] || return 1
+	cached_actual=$($SHA256_BIN "$SCOUT_CACHE_BIN" 2>/dev/null | awk '{ print $1 }')
+	[ -n "$cached_actual" ] && [ "$cached_actual" = "$cached_sha" ]
+}
+
 ensure_scout() {
 	if [ -n "$SCOUT_BIN" ]; then
 		[ -x "$SCOUT_BIN" ] || dependency_missing "$SCOUT_BIN"
@@ -174,19 +199,32 @@ ensure_scout() {
 		SCOUT_BIN=$SCOUT_INSTALLED_BIN
 		return
 	fi
-	[ -x "$APK_BIN" ] || dependency_missing 'apk'
 	[ -x "$SHA256_BIN" ] || dependency_missing 'sha256sum'
 	architecture=$(detect_architecture)
 	case "$architecture" in
-		aarch64) scout_sha=$SCOUT_SHA_AARCH64 ;;
-		aarch64_cortex-a53) scout_sha=$SCOUT_SHA_A53 ;;
+		aarch64|aarch64_cortex-a53) ;;
 		*) emit_error 'unsupported_architecture' ;;
 	esac
+	# 扫描器持久化保存在 $STATE_DIR，重启或再次扫描时无需重复下载。
+	if scout_cache_valid; then
+		SCOUT_BIN=$SCOUT_CACHE_BIN
+		return
+	fi
+	[ -x "$APK_BIN" ] || dependency_missing 'apk'
 	scout_package="warp-warpscout-$SCOUT_VERSION-$architecture.apk"
+	mkdir -p "$STATE_DIR" 2>/dev/null || emit_error 'state_directory_failed'
+	chmod 700 "$STATE_DIR" || emit_error 'state_directory_failed'
 	temp_scout_dir="/tmp/warp-scout.$$"
+	rm -rf -- "$temp_scout_dir"
 	mkdir "$temp_scout_dir" 2>/dev/null || emit_error 'state_directory_failed'
 	chmod 700 "$temp_scout_dir" || emit_error 'state_directory_failed'
 	scout_apk="$temp_scout_dir/$scout_package"
+	scout_manifest="$temp_scout_dir/SHA256SUMS"
+	"$CURL_BIN" -fL --connect-timeout 15 --max-time 60 \
+		"$SCOUT_RELEASE_URL/SHA256SUMS" -o "$scout_manifest" \
+		>>"$BACKEND_LOG" 2>&1 || emit_error 'scout_manifest_download_failed'
+	scout_sha=$(awk -v name="$scout_package" '$2 == name { print $1; exit }' "$scout_manifest")
+	printf '%s\n' "$scout_sha" | grep -Eq '^[0-9a-f]{64}$' || emit_error 'scout_manifest_invalid'
 	"$CURL_BIN" -fL --connect-timeout 15 --max-time 300 \
 		"$SCOUT_RELEASE_URL/$scout_package" -o "$scout_apk" \
 		>>"$BACKEND_LOG" 2>&1 || emit_error 'scout_download_failed'
@@ -195,9 +233,23 @@ ensure_scout() {
 	mkdir "$temp_scout_dir/root" || emit_error 'scout_extract_failed'
 	$APK_BIN --allow-untrusted extract --destination "$temp_scout_dir/root" "$scout_apk" \
 		>>"$BACKEND_LOG" 2>&1 || emit_error 'scout_extract_failed'
-	rm -f -- "$scout_apk"
-	SCOUT_BIN="$temp_scout_dir/root/usr/libexec/warp-warpscout"
-	[ -x "$SCOUT_BIN" ] || emit_error 'scout_extract_failed'
+	extracted_scout="$temp_scout_dir/root/usr/libexec/warp-warpscout"
+	[ -x "$extracted_scout" ] || emit_error 'scout_extract_failed'
+	cache_tmp="$SCOUT_CACHE_BIN.tmp.$$"
+	meta_tmp="$SCOUT_CACHE_META.tmp.$$"
+	rm -f -- "$cache_tmp" "$meta_tmp"
+	cp "$extracted_scout" "$cache_tmp" 2>/dev/null || emit_error 'state_write_failed'
+	chmod 755 "$cache_tmp" || emit_error 'state_write_failed'
+	scout_bin_sha=$($SHA256_BIN "$cache_tmp" 2>/dev/null | awk '{ print $1 }')
+	[ -n "$scout_bin_sha" ] || emit_error 'state_write_failed'
+	printf '%s %s %s\n' "$SCOUT_VERSION" "$architecture" "$scout_bin_sha" >"$meta_tmp" 2>/dev/null ||
+		emit_error 'state_write_failed'
+	chmod 600 "$meta_tmp" || emit_error 'state_write_failed'
+	mv -f -- "$cache_tmp" "$SCOUT_CACHE_BIN" || emit_error 'state_write_failed'
+	mv -f -- "$meta_tmp" "$SCOUT_CACHE_META" || emit_error 'state_write_failed'
+	rm -rf -- "$temp_scout_dir"
+	temp_scout_dir=
+	SCOUT_BIN=$SCOUT_CACHE_BIN
 }
 
 require_runtime_dependencies() {
@@ -256,7 +308,7 @@ validate_settings() {
 	CFG_KEEPALIVE=$(cfg_get keepalive 25)
 	CFG_SNI=$(cfg_get sni ozon.ru)
 	CFG_NODE_COUNTRIES=$(cfg_get node_countries '' | tr '[:lower:]' '[:upper:]')
-	CFG_NODES=$(cfg_get nodes '' | tr '[:lower:]' '[:upper:]')
+	CFG_NODES=$(cfg_get_compat nodes '' 'hkg,nrt,sin' | tr '[:lower:]' '[:upper:]')
 	CFG_EXCLUDE_NODE_COUNTRIES=$(cfg_get_compat exclude_node_countries exclude_countries RU | tr '[:lower:]' '[:upper:]')
 	CFG_EXCLUDE_NODES=$(cfg_get_compat exclude_nodes '' DME | tr '[:lower:]' '[:upper:]')
 	CFG_SCAN_SAMPLE=$(cfg_get scan_sample 3)
@@ -297,7 +349,7 @@ resolve_upstream_device() {
 	UPSTREAM_DEVICE=$(printf '%s\n' "$upstream_status" | $JSONFILTER_BIN -e '@.l3_device' 2>/dev/null || true)
 	printf '%s' "$UPSTREAM_DEVICE" | grep -Eq '^[A-Za-z0-9_.-]{1,15}$' ||
 		emit_error 'upstream_interface_unavailable'
-	[ -e "/sys/class/net/$UPSTREAM_DEVICE" ] || emit_error 'upstream_interface_unavailable'
+	[ -e "$SYS_CLASS_NET/$UPSTREAM_DEVICE" ] || emit_error 'upstream_interface_unavailable'
 	[ "$UPSTREAM_DEVICE" != "$CFG_INTERFACE" ] || emit_error 'upstream_interface_loop'
 	[ -z "$CFG_ACTUAL" ] || [ "$UPSTREAM_DEVICE" != "$CFG_ACTUAL" ] || emit_error 'upstream_interface_loop'
 }
@@ -442,7 +494,7 @@ build_candidate() {
 
 	temp_candidate="$STATE_DIR/.awg-conf.$$"
 	{
-		printf '# Managed by luci-app-warp.\n'
+		printf '# 由 luci-app-warp 管理。\n'
 		printf '# MTU: %s\n' "$CFG_MTU"
 		printf '[Interface]\n'
 		printf 'PrivateKey = %s\n' "$private_key"
@@ -493,20 +545,20 @@ scan_candidate() {
 		current_ip=${OPTIMIZE_ENDPOINT%:*}
 		is_ipv4_address "$current_ip" || return 1
 		optimize_targets="$SCOUT_FAST_TARGETS,$current_ip/32"
-		backend_note "Latency optimization: current $OPTIMIZE_ENDPOINT, sample $CFG_SCAN_SAMPLE, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
+		backend_note "延迟优化：当前端点 $OPTIMIZE_ENDPOINT，采样 $CFG_SCAN_SAMPLE，工作线程 $SCOUT_JOBS，ping 目标 $SCOUT_PING_TARGET"
 		run_endpoint_scan "$CFG_SCAN_SAMPLE" "$optimize_targets" || return 1
 		accept_scanned_candidate
 		return 0
 	fi
 	if [ "$CFG_SCAN_SAMPLE" -gt 1 ]; then
-		backend_note "Fast endpoint scan: core pools, sample 1, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
+		backend_note "快速端点扫描：核心地址池，采样 1，工作线程 $SCOUT_JOBS，ping 目标 $SCOUT_PING_TARGET"
 		if run_endpoint_scan 1 "$SCOUT_FAST_TARGETS"; then
 			accept_scanned_candidate
 			return
 		fi
-		backend_note "Fast scan found no suitable endpoint; starting full scan"
+		backend_note "快速扫描未找到合适端点，开始完整扫描"
 	fi
-	backend_note "Endpoint scan: sample $CFG_SCAN_SAMPLE, workers $SCOUT_JOBS, ping target $SCOUT_PING_TARGET"
+	backend_note "端点扫描：采样 $CFG_SCAN_SAMPLE，工作线程 $SCOUT_JOBS，ping 目标 $SCOUT_PING_TARGET"
 	run_endpoint_scan "$CFG_SCAN_SAMPLE" || return 1
 	accept_scanned_candidate
 }
@@ -523,7 +575,7 @@ network_section_exists() {
 }
 
 physical_interface_exists() {
-	[ -e "/sys/class/net/$1" ]
+	[ -e "$SYS_CLASS_NET/$1" ]
 }
 
 interface_owned() {
@@ -710,12 +762,17 @@ runtime_stop() {
 }
 
 runtime_restart_service() {
+	# 只有在本次进程创建了 force-start 标记时才负责删除它，避免并发的只读命令
+	# （例如 status）误删其他进程的标记。
 	: >"$FORCE_START_FILE" || return 1
+	force_start_created=1
 	"$SERVICE_INIT" restart >/dev/null 2>&1 || {
 		rm -f -- "$FORCE_START_FILE"
+		force_start_created=0
 		return 1
 	}
 	rm -f -- "$FORCE_START_FILE"
+	force_start_created=0
 }
 
 recent_handshake() {
@@ -736,7 +793,18 @@ refresh_metadata_async() {
 	(
 		trace_file="/tmp/warp-trace.$$"
 		meta_file="$STATE_DIR/.endpoint-meta.$$"
-		trap 'rm -f -- "$trace_file" "$meta_file"' EXIT HUP INT TERM
+		cleanup_meta() {
+			rm -f -- "$trace_file" "$meta_file"
+		}
+		on_meta_signal() {
+			cleanup_meta
+			trap - EXIT HUP INT TERM
+			exit "$1"
+		}
+		trap cleanup_meta EXIT
+		trap 'on_meta_signal 129' HUP
+		trap 'on_meta_signal 130' INT
+		trap 'on_meta_signal 143' TERM
 		"$CURL_BIN" -4 -fsS --interface "$interface_name" \
 			--connect-timeout 5 --max-time 10 \
 			https://1.1.1.1/cdn-cgi/trace -o "$trace_file" || exit 0
@@ -763,12 +831,12 @@ runtime_start() {
 	fi
 	wait_count=0
 	while [ "$wait_count" -lt 30 ]; do
-		[ -r "/sys/class/net/$ACTUAL_INTERFACE/tun_flags" ] &&
+		[ -r "$SYS_CLASS_NET/$ACTUAL_INTERFACE/tun_flags" ] &&
 			[ -S "/var/run/amneziawg/$ACTUAL_INTERFACE.sock" ] && break
 		sleep 1
 		wait_count=$((wait_count + 1))
 	done
-	if [ ! -r "/sys/class/net/$ACTUAL_INTERFACE/tun_flags" ] ||
+	if [ ! -r "$SYS_CLASS_NET/$ACTUAL_INTERFACE/tun_flags" ] ||
 		[ ! -S "/var/run/amneziawg/$ACTUAL_INTERFACE.sock" ]; then
 		RUNTIME_START_ERROR=tunnel_start_timeout
 		return 1
@@ -783,10 +851,9 @@ runtime_start() {
 	fi
 	wait_count=0
 	while [ "$wait_count" -lt 15 ]; do
-		# The selected endpoint has already passed WARPSCOUT's in-tunnel data
-		# check. Some TUN implementations return a non-zero ping exit status
-		# after receiving a reply, so a fresh authenticated handshake is also a
-		# valid readiness signal.
+		# 所选端点已经通过 WARPSCOUT 的隧道内数据检查。
+		# 某些 TUN 实现在收到回复后 ping 仍返回非零状态，
+		# 因此一次新的已认证握手同样可以作为就绪信号。
 		if "$PING_BIN" -4 -I "$ACTUAL_INTERFACE" -c 1 -W 2 1.1.1.1 >/dev/null 2>&1 ||
 			recent_handshake "$ACTUAL_INTERFACE" 60; then
 			[ "$START_WATCHDOG" -eq 0 ] || "$WATCHDOG_INIT" restart >/dev/null 2>&1 || true
@@ -811,6 +878,9 @@ rollback_configuration() {
 	fi
 	if [ "$CFG_BACKEND" = amneziawg ] && awg_config_valid; then
 		runtime_restart_service || return 1
+		if [ "$START_WATCHDOG" -eq 1 ]; then
+			"$WATCHDOG_INIT" start >/dev/null 2>&1 || true
+		fi
 	fi
 }
 
@@ -935,20 +1005,20 @@ do_optimize() {
 	chmod 700 "$STATE_DIR" || emit_error 'state_directory_failed'
 	touch "$BACKEND_LOG" || emit_error 'state_write_failed'
 	chmod 600 "$BACKEND_LOG" || emit_error 'state_write_failed'
-	backend_note "Watchdog measured ${current_latency}ms; comparing the current endpoint with fresh candidates"
+	backend_note "看门狗测得 ${current_latency}ms；正在比较当前端点与新候选"
 	check_system_time
 	if ! scan_candidate; then
-		backend_note 'Latency optimization found no verified replacement; keeping the current endpoint'
+		backend_note '延迟优化未找到经验证可替换的端点，保留当前端点'
 		emit_success 'optimization_skipped' "$ACTUAL_INTERFACE"
 	fi
 	candidate_endpoint=$(conf_value "$temp_candidate" Endpoint)
 	if [ "$candidate_endpoint" = "$OPTIMIZE_ENDPOINT" ]; then
-		backend_note "Current endpoint $OPTIMIZE_ENDPOINT remains the best verified candidate"
+		backend_note "当前端点 $OPTIMIZE_ENDPOINT 仍是最佳已验证候选"
 		rm -f -- "$temp_candidate"
 		temp_candidate=
 		emit_success 'endpoint_kept' "$ACTUAL_INTERFACE"
 	fi
-	backend_note "Switching endpoint from $OPTIMIZE_ENDPOINT to $candidate_endpoint"
+	backend_note "正在将端点从 $OPTIMIZE_ENDPOINT 切换到 $candidate_endpoint"
 	runtime_stop
 	if ! install_candidate_config; then
 		rollback_live_config || emit_error 'rollback_failed'
@@ -960,7 +1030,7 @@ do_optimize() {
 		rollback_live_config || emit_error 'rollback_failed'
 		awg_config_valid || emit_error 'rollback_failed'
 		runtime_start || emit_error 'rollback_failed'
-		backend_note "Candidate failed with $optimization_error; restored the previous endpoint $OPTIMIZE_ENDPOINT"
+		backend_note "候选端点因 $optimization_error 失败；已恢复原端点 $OPTIMIZE_ENDPOINT"
 		emit_success 'optimization_rollback' "$ACTUAL_INTERFACE"
 	fi
 	discard_config_backup
@@ -998,7 +1068,7 @@ do_unregister() {
 	clear_actual_state
 	$UBUS_BIN call network reload '{}' >/dev/null 2>&1 || emit_error 'network_reload_failed'
 	rm -f -- "$ACCOUNT_FILE" "$AWG_CONFIG" "$BACKEND_LOG" "$META_FILE" "$DISABLED_FILE" "$LAST_ERROR" \
-		"$STATE_DIR/last_recovery" "$STATE_DIR/last_optimization" "$LATENCY_FILE"
+		"$STATE_DIR/last_recovery" "$STATE_DIR/last_optimization" "$STATE_DIR/last_optimization.epoch" "$LATENCY_FILE"
 	emit_success 'unregistered' ''
 }
 
@@ -1017,7 +1087,16 @@ do_status() {
 	node=
 	seen_as=
 
+	# 锁目录可能因进程被 SIGKILL 而残留；只有 pid 仍存活时才视为操作进行中。
+	lock_active=0
 	if [ -d "$LOCK_DIR" ]; then
+		lock_pid=$(sed -n '1p' "$LOCK_DIR/pid" 2>/dev/null || true)
+		case "$lock_pid" in
+			''|*[!0-9]*) lock_active=1 ;;
+			*) kill -0 "$lock_pid" 2>/dev/null && lock_active=1 || true ;;
+		esac
+	fi
+	if [ "$lock_active" -eq 1 ]; then
 		state=registering
 	elif [ -e "$ACCOUNT_FILE" ]; then
 		if account_valid; then
@@ -1034,7 +1113,7 @@ do_status() {
 				fi
 				if [ -e "$DISABLED_FILE" ]; then
 					state=disabled
-				elif [ -r "/sys/class/net/$CFG_ACTUAL/tun_flags" ]; then
+				elif [ -r "$SYS_CLASS_NET/$CFG_ACTUAL/tun_flags" ]; then
 					up=true
 					state=interface_up
 					last_handshake=$($AWG_CTL_BIN get "$CFG_ACTUAL" last_handshake_time_sec 2>/dev/null || printf '0')
@@ -1073,7 +1152,11 @@ do_status() {
 	fi
 	if [ -s "$LAST_ERROR" ]; then
 		error_code=$(sed -n '1p' "$LAST_ERROR")
-		[ "$state" = not_configured ] || [ "$state" = registering ] || state=error
+		# last_error 是历史记录，不应把仍在正常运行的接口或明确停用状态误报为故障。
+		case "$state" in
+			not_configured|registering|interface_up|disabled) ;;
+			*) state=error ;;
+		esac
 	fi
 	backend=
 	[ "$CFG_BACKEND" != amneziawg ] || backend=amneziawg

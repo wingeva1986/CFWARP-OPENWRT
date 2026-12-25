@@ -1,4 +1,5 @@
 'use strict';
+// 界面文案的 msgid 保持英文，简体中文翻译位于 po/zh_Hans/warp.po。
 'require form';
 'require rpc';
 'require uci';
@@ -51,13 +52,14 @@ const errorLabels = {
 	invalid_awg_config: _('The AmneziaWG configuration is missing or invalid.'),
 	awg_registration_failed: _('WARP registration failed. Check /etc/warp/backend.log.'),
 	endpoint_scan_failed: _('No suitable WARP endpoint was found. Check /etc/warp/backend.log.'),
-	scout_download_failed: _('The temporary endpoint scanner could not be downloaded.'),
-	scout_integrity_failed: _('The temporary endpoint scanner failed its integrity check.'),
-	scout_extract_failed: _('The temporary endpoint scanner could not be unpacked.'),
+	scout_download_failed: _('The endpoint scanner could not be downloaded.'),
+	scout_integrity_failed: _('The endpoint scanner failed its integrity check.'),
+	scout_extract_failed: _('The endpoint scanner could not be unpacked.'),
 	unsupported_architecture: _('This router architecture is not supported.'),
 	invalid_backend: _('The stored backend name is invalid.'),
 	invalid_auto_start: _('The automatic start setting is invalid.'),
 	invalid_interface_name: _('The preferred interface name is invalid.'),
+	invalid_managed_interface: _('The managed interface name is invalid.'),
 	invalid_mtu: _('The configured MTU is invalid.'),
 	invalid_keepalive: _('The configured keepalive value is invalid.'),
 	invalid_sni: _('The masking hostname is invalid.'),
@@ -69,6 +71,7 @@ const errorLabels = {
 	upstream_interface_unavailable: _('The upstream interface is unavailable.'),
 	upstream_interface_loop: _('The upstream interface would create a routing loop.'),
 	invalid_scan_sample: _('The endpoint scan size is invalid.'),
+	invalid_scan_workers: _('The endpoint scan worker count is invalid.'),
 	invalid_latency_watchdog: _('The latency watchdog setting is invalid.'),
 	invalid_latency_threshold: _('The latency threshold is invalid.'),
 	invalid_latency_cooldown: _('The endpoint search cooldown is invalid.'),
@@ -179,7 +182,11 @@ return view.extend({
 	},
 
 	renderStatus: function(status) {
-		const state = stateLabels[status.state] || _('Unknown');
+		// manager 在配置校验失败时会返回 { ok: false, code: ... }，这里也要给出可读提示。
+		const statusError = status.error_code || (status.ok === false ? status.code : '');
+		const state = status.state
+			? (stateLabels[status.state] || _('Unknown'))
+			: (status.ok === false ? _('Error') : _('Unknown'));
 		const rows = [
 			_('Status'), state,
 			_('Interface'), status.interface || _('Not created')
@@ -194,8 +201,8 @@ return view.extend({
 			rows.push(_('Upstream interface'), status.upstream_interface);
 		if (status.latency_ms > 0)
 			rows.push(_('Tunnel latency'), _('%d ms').format(status.latency_ms));
-		if (status.error_code)
-			rows.push(_('Last error'), errorLabels[status.error_code] || status.error_code);
+		if (statusError)
+			rows.push(_('Last error'), errorLabels[statusError] || statusError);
 
 		const table = E('table', { 'class': 'table' });
 		for (let i = 0; i < rows.length; i += 2)
@@ -300,7 +307,8 @@ return view.extend({
 		};
 
 		option = section.option(form.Value, 'nodes', _('Required Cloudflare nodes'));
-		option.placeholder = 'AMS,FRA';
+		option.placeholder = 'HKG,NRT,SIN';
+		option.default = 'hkg,nrt,sin';
 		option.optional = true;
 		option.description = _('Optional three-letter Cloudflare node codes.');
 		option.validate = function(sectionId, value) {

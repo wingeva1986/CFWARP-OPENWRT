@@ -7,7 +7,7 @@ PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=luci-app-warp contributors
 
 LUCI_TITLE:=WARP
-LUCI_DESCRIPTION:=Standalone WARP interface with automatic endpoint selection
+LUCI_DESCRIPTION:=独立的 WARP 接口，支持自动选择端点
 LUCI_URL:=https://github.com/BAzeRlok/CFWARP-OPENWRT
 LUCI_DEPENDS:=+luci-base +curl +jsonfilter
 LUCI_EXTRA_DEPENDS:=warp-awg (>=3.1.20260828-r3)

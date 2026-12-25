@@ -441,15 +441,15 @@ msgid "The temporary UCI transaction could not be created."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/warp/overview.js:54
-msgid "The temporary endpoint scanner could not be downloaded."
+msgid "The endpoint scanner could not be downloaded."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/warp/overview.js:56
-msgid "The temporary endpoint scanner could not be unpacked."
+msgid "The endpoint scanner could not be unpacked."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/warp/overview.js:55
-msgid "The temporary endpoint scanner failed its integrity check."
+msgid "The endpoint scanner failed its integrity check."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/warp/overview.js:318
@@ -539,4 +539,12 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/warp/overview.js:78
 msgid "netifd could not reload the network configuration."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/warp/overview.js:60
+msgid "The managed interface name is invalid."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/warp/overview.js:74
+msgid "The endpoint scan worker count is invalid."
 msgstr ""

@@ -26,14 +26,14 @@ include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk
 define Package/warp-awg
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=Userspace AmneziaWG backend for luci-app-warp
+  TITLE:=luci-app-warp 的用户态 AmneziaWG 后端
   URL:=https://github.com/amnezia-vpn/amneziawg-go
   DEPENDS:=$(GO_ARCH_DEPENDS) +kmod-tun
 endef
 
 define Package/warp-awg/description
-  A private userspace AmneziaWG daemon and minimal UAPI controller used by
-  luci-app-warp. It does not require a kernel-specific AmneziaWG module.
+  luci-app-warp 使用的私有用户态 AmneziaWG 守护进程与极简 UAPI 控制器。
+  不依赖特定内核版本的 AmneziaWG 模块。
 endef
 
 define Build/Prepare

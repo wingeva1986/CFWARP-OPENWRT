@@ -1,16 +1,16 @@
 #!/bin/sh
 
-# Run only on a disposable OpenWrt 25.12.5 test router.
+# 仅在一次性 OpenWrt 25.12.5 测试路由器上运行。
 set -eu
 
 manager=/usr/libexec/warp-manager
 work=/tmp/luci-app-warp-integration
 phase=${1:-full}
 
-[ "$(id -u)" -eq 0 ] || { echo 'Run as root' >&2; exit 1; }
-[ -x "$manager" ] || { echo 'luci-app-warp is not installed' >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo '请以 root 身份运行' >&2; exit 1; }
+[ -x "$manager" ] || { echo '未安装 luci-app-warp' >&2; exit 1; }
 [ "${WARP_ACCEPT_CLOUDFLARE_TERMS:-}" = YES ] || {
-	echo 'Set WARP_ACCEPT_CLOUDFLARE_TERMS=YES after reviewing Cloudflare terms.' >&2
+	echo '阅读 Cloudflare 条款后，请设置 WARP_ACCEPT_CLOUDFLARE_TERMS=YES。' >&2
 	exit 1
 }
 
@@ -58,7 +58,7 @@ case "$phase" in
 	pre-reboot)
 		snapshot before-reboot
 		sha256sum /etc/warp/awg-account.json >"$work/registration.sha256"
-		echo 'Snapshots saved. Reboot, then run this script with post-reboot.'
+		echo '快照已保存。请重启，然后以 post-reboot 参数再次运行本脚本。'
 		exit 0
 		;;
 	post-reboot)
@@ -66,20 +66,20 @@ case "$phase" in
 		assert_managed_config
 		name=$(uci -q get warp.main.actual_interface)
 		ubus call "network.interface.$name" status | jsonfilter -e '@.up' | grep -qx true
-		echo 'Reboot persistence test: OK (registration unchanged and AWG TUN up).'
+		echo '重启持久性测试通过（注册信息未变且 AWG TUN 已启用）。'
 		exit 0
 		;;
 	full) ;;
-	*) echo 'Usage: router-integration.sh [full|pre-reboot|post-reboot]' >&2; exit 2 ;;
+	*) echo '用法：router-integration.sh [full|pre-reboot|post-reboot]' >&2; exit 2 ;;
 esac
 
-# Exercise name-conflict handling without touching a pre-existing section. On a
-# disposable clean router, create a harmless foreign UCI section before taking
-# the baseline and verify that the manager preserves it byte-for-byte.
+# 在不触碰已有配置段的前提下验证接口名冲突处理。
+# 在一次性干净路由器上，先创建一个无害的第三方 UCI 配置段，再记录基线，
+# 验证管理器会逐字节保留该配置段。
 conflict_created=0
 if uci -q get network.warp >/dev/null 2>&1; then
 	[ "$(uci -q get network.warp.warp_managed || true)" != luci-app-warp ] || {
-		echo 'Remove the previous WARP registration before the full test.' >&2
+		echo '请先移除之前的 WARP 注册，再执行完整测试。' >&2
 		exit 1
 	}
 else
@@ -148,4 +148,4 @@ if [ "$conflict_created" -eq 1 ]; then
 	ubus call network reload '{}' >/dev/null
 fi
 
-echo 'Router integration tests: OK'
+echo '路由器集成测试通过'

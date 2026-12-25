@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Minimal, non-interactive UAPI client for the private WARP AmneziaWG daemon.
+// 用于私有 WARP AmneziaWG 守护进程的极简非交互式 UAPI 客户端。
 #define _GNU_SOURCE
 
 #include <arpa/inet.h>
@@ -206,14 +206,14 @@ static bool valid_allowed_ips(const char *value)
 static void copy_value(char *destination, size_t size, const char *value, const char *name)
 {
 	if (!*value || strlen(value) >= size)
-		fail("invalid %s", name);
+		fail("无效的 %s", name);
 	strcpy(destination, value);
 }
 
 static void mark_once(struct awg_config *config, unsigned int bit, const char *name)
 {
 	if (config->seen & bit)
-		fail("duplicate %s", name);
+		fail("重复的 %s", name);
 	config->seen |= bit;
 }
 
@@ -225,14 +225,14 @@ static struct awg_config parse_config(const char *path)
 	enum { SECTION_NONE, SECTION_INTERFACE, SECTION_PEER } section = SECTION_NONE;
 
 	if (!file)
-		fail("cannot open configuration: %s", strerror(errno));
+		fail("无法打开配置文件：%s", strerror(errno));
 	while (fgets(line, sizeof(line), file)) {
 		char *key, *value, *separator, *newline;
 
 		newline = strchr(line, '\n');
 		if (!newline && !feof(file)) {
 			fclose(file);
-			fail("configuration line is too long");
+			fail("配置行过长");
 		}
 		if (newline)
 			*newline = '\0';
@@ -250,14 +250,14 @@ static struct awg_config parse_config(const char *path)
 		separator = strchr(key, '=');
 		if (!separator || section == SECTION_NONE) {
 			fclose(file);
-			fail("invalid configuration line");
+			fail("配置行无效");
 		}
 		*separator++ = '\0';
 		key = trim(key);
 		value = trim(separator);
 		if (!*value || strchr(value, '\r')) {
 			fclose(file);
-			fail("empty or unsafe %s value", key);
+			fail("%s 值为空或不安全", key);
 		}
 
 		if (section == SECTION_INTERFACE && !strcasecmp(key, "PrivateKey")) {
@@ -265,13 +265,13 @@ static struct awg_config parse_config(const char *path)
 			copy_value(config.private_key, sizeof(config.private_key), value, "PrivateKey");
 		} else if (section == SECTION_INTERFACE && !strcasecmp(key, "Jc")) {
 			mark_once(&config, SEEN_JC, "Jc");
-			if (!parse_uint(value, 65535, &config.jc)) fail("invalid Jc");
+			if (!parse_uint(value, 65535, &config.jc)) fail("Jc 无效");
 		} else if (section == SECTION_INTERFACE && !strcasecmp(key, "Jmin")) {
 			mark_once(&config, SEEN_JMIN, "Jmin");
-			if (!parse_uint(value, 65535, &config.jmin)) fail("invalid Jmin");
+			if (!parse_uint(value, 65535, &config.jmin)) fail("Jmin 无效");
 		} else if (section == SECTION_INTERFACE && !strcasecmp(key, "Jmax")) {
 			mark_once(&config, SEEN_JMAX, "Jmax");
-			if (!parse_uint(value, 65535, &config.jmax)) fail("invalid Jmax");
+			if (!parse_uint(value, 65535, &config.jmax)) fail("Jmax 无效");
 		} else if (section == SECTION_INTERFACE && !strcasecmp(key, "I1")) {
 			mark_once(&config, SEEN_I1, "I1");
 			copy_value(config.i1, sizeof(config.i1), value, "I1");
@@ -286,28 +286,28 @@ static struct awg_config parse_config(const char *path)
 			copy_value(config.allowed_ips, sizeof(config.allowed_ips), value, "AllowedIPs");
 		} else if (section == SECTION_PEER && !strcasecmp(key, "PersistentKeepalive")) {
 			mark_once(&config, SEEN_KEEPALIVE, "PersistentKeepalive");
-			if (!parse_uint(value, 65535, &config.keepalive)) fail("invalid PersistentKeepalive");
+			if (!parse_uint(value, 65535, &config.keepalive)) fail("PersistentKeepalive 无效");
 		} else {
 			fclose(file);
-			fail("unsupported option %s", key);
+			fail("不支持的选项 %s", key);
 		}
 	}
 	if (ferror(file)) {
 		int saved_errno = errno;
 		fclose(file);
-		fail("cannot read configuration: %s", strerror(saved_errno));
+		fail("无法读取配置文件：%s", strerror(saved_errno));
 	}
 	fclose(file);
 
 	if (config.seen != (SEEN_PRIVATE | SEEN_PUBLIC | SEEN_ENDPOINT | SEEN_ALLOWED |
 	                    SEEN_KEEPALIVE | SEEN_JC | SEEN_JMIN | SEEN_JMAX | SEEN_I1))
-		fail("configuration is incomplete");
+		fail("配置不完整");
 	if (config.jc < 1 || config.jmin < 1 || config.jmax < config.jmin)
-		fail("invalid AmneziaWG junk parameters");
+		fail("AmneziaWG 混淆参数无效");
 	if (!valid_endpoint(config.endpoint))
-		fail("endpoint must contain a numeric IPv4 address and port");
+		fail("端点必须包含数字形式的 IPv4 地址和端口");
 	if (!valid_allowed_ips(config.allowed_ips))
-		fail("invalid AllowedIPs");
+		fail("AllowedIPs 无效");
 	return config;
 }
 
@@ -317,12 +317,12 @@ static void appendf(char *buffer, size_t size, size_t *used, const char *format,
 	int written;
 
 	if (*used >= size)
-		fail("UAPI payload is too large");
+		fail("UAPI 负载过大");
 	va_start(args, format);
 	written = vsnprintf(buffer + *used, size - *used, format, args);
 	va_end(args);
 	if (written < 0 || (size_t)written >= size - *used)
-		fail("UAPI payload is too large");
+		fail("UAPI 负载过大");
 	*used += (size_t)written;
 }
 
@@ -334,11 +334,11 @@ static char *build_payload(struct awg_config *config)
 	size_t used = 0;
 
 	if (!payload)
-		fail("out of memory");
+		fail("内存不足");
 	if (!key_to_hex(config->private_key, private_hex))
-		fail("private key must be 32-byte base64");
+		fail("私钥必须是 32 字节的 base64 编码");
 	if (!key_to_hex(config->public_key, public_hex))
-		fail("public key must be 32-byte base64");
+		fail("公钥必须是 32 字节的 base64 编码");
 
 	appendf(payload, PAYLOAD_SIZE, &used,
 	        "set=1\nprivate_key=%s\nreplace_peers=true\n", private_hex);
@@ -369,27 +369,27 @@ static char *exchange(const char *interface_name, const char *payload)
 	const char *socket_dir = getenv("WARP_AWG_SOCKET_DIR");
 
 	if (!response)
-		fail("out of memory");
+		fail("内存不足");
 	if (!socket_dir || !*socket_dir)
 		socket_dir = "/var/run/amneziawg";
 	if (snprintf(socket_path, sizeof(socket_path), "%s/%s.sock", socket_dir,
 	             interface_name) >= (int)sizeof(socket_path))
-		fail("control socket path is too long");
+		fail("控制套接字路径过长");
 	strcpy(address.sun_path, socket_path);
 	fd = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (fd < 0)
-		fail("cannot create UAPI socket: %s", strerror(errno));
+		fail("无法创建 UAPI 套接字：%s", strerror(errno));
 	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
 	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 	if (connect(fd, (struct sockaddr *)&address, sizeof(address)) < 0) {
 		close(fd);
-		fail("cannot connect to UAPI socket: %s", strerror(errno));
+		fail("无法连接 UAPI 套接字：%s", strerror(errno));
 	}
 	while (sent < payload_length) {
 		ssize_t count = write(fd, payload + sent, payload_length - sent);
 		if (count <= 0) {
 			close(fd);
-			fail("cannot write UAPI request: %s", strerror(errno));
+			fail("无法写入 UAPI 请求：%s", strerror(errno));
 		}
 		sent += (size_t)count;
 	}
@@ -397,7 +397,7 @@ static char *exchange(const char *interface_name, const char *payload)
 		ssize_t count = read(fd, response + received, RESPONSE_SIZE - received - 1);
 		if (count < 0) {
 			close(fd);
-			fail("cannot read UAPI response: %s", strerror(errno));
+			fail("无法读取 UAPI 响应：%s", strerror(errno));
 		}
 		if (count == 0)
 			break;
@@ -408,7 +408,7 @@ static char *exchange(const char *interface_name, const char *payload)
 	}
 	close(fd);
 	if (!strstr(response, "\n\n"))
-		fail("incomplete UAPI response");
+		fail("UAPI 响应不完整");
 	return response;
 }
 
@@ -420,7 +420,7 @@ static const char *response_value(char *response, const char *wanted)
 	     line = strtok_r(NULL, "\n", &saveptr)) {
 		char *separator = strchr(line, '=');
 		if (!separator)
-			fail("invalid UAPI response");
+			fail("UAPI 响应无效");
 		*separator++ = '\0';
 		if (!strcmp(line, wanted))
 			found = separator;
@@ -433,7 +433,7 @@ static void require_success(char *response)
 	const char *value = response_value(response, "errno");
 
 	if (!value || strcmp(value, "0"))
-		fail("UAPI rejected request (errno=%s)", value ? value : "missing");
+		fail("UAPI 拒绝了请求（errno=%s）", value ? value : "缺失");
 }
 
 static bool allowed_field(const char *field)
@@ -447,7 +447,7 @@ static bool allowed_field(const char *field)
 
 static void usage(void)
 {
-	fputs("usage: warp-awgctl setconf INTERFACE FILE | get INTERFACE FIELD\n", stderr);
+	fputs("用法: warp-awgctl setconf <接口> <配置文件> | get <接口> <字段>\n", stderr);
 }
 
 int main(int argc, char **argv)
@@ -459,7 +459,7 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (!valid_interface(argv[2]))
-		fail("invalid interface name");
+		fail("接口名无效");
 
 	if (!strcmp(argv[1], "setconf")) {
 		struct awg_config config = parse_config(argv[3]);
@@ -472,13 +472,13 @@ int main(int argc, char **argv)
 	}
 
 	if (!allowed_field(argv[3]))
-		fail("unsupported status field");
+		fail("不支持的状态字段");
 	response = exchange(argv[2], "get=1\n\n");
 	/* Validate errno on a copy because response_value tokenizes its input. */
 	{
 		char *copy = strdup(response);
 		if (!copy)
-			fail("out of memory");
+			fail("内存不足");
 		require_success(copy);
 		free(copy);
 	}

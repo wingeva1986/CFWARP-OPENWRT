@@ -27,14 +27,14 @@ include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk
 define Package/warp-warpscout
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=Minimal WARP registration and AWG endpoint helper
+  TITLE:=极简 WARP 注册与 AWG 端点辅助工具
   URL:=https://github.com/vernette/warpscout
   DEPENDS:=$(GO_ARCH_DEPENDS) +ca-bundle
 endef
 
 define Package/warp-warpscout/description
-  A private, non-interactive WARPSCOUT build containing only WARP registration,
-  AmneziaWG endpoint verification and native configuration output.
+  私有的非交互式 WARPSCOUT 构建，仅包含 WARP 注册、AmneziaWG 端点验证
+  和原生配置输出功能。
 endef
 
 define Package/warp-warpscout/install

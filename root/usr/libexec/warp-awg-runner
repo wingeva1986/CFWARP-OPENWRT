@@ -26,6 +26,7 @@ cleanup() {
 	if [ -n "$child" ]; then
 		kill -TERM "$child" 2>/dev/null || true
 		wait "$child" 2>/dev/null || true
+		child=
 	fi
 	if [ -n "$route_endpoint" ] && [ -n "$route_device" ]; then
 		if [ -n "$route_gateway" ]; then
@@ -35,9 +36,21 @@ cleanup() {
 			"$IP_BIN" -4 route del "$route_endpoint/32" dev "$route_device" \
 				metric 42760 2>/dev/null || true
 		fi
+		route_endpoint=
+		route_device=
+		route_gateway=
 	fi
 }
-trap cleanup EXIT HUP INT TERM
+
+on_signal() {
+	cleanup
+	trap - EXIT HUP INT TERM
+	exit "$1"
+}
+trap cleanup EXIT
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
 
 fail() {
 	printf 'warp-awg: %s\n' "$1" >&2
@@ -68,44 +81,44 @@ install_upstream_route() {
 	upstream=$($UCI_BIN -q get warp.main.upstream_interface 2>/dev/null || true)
 	[ -n "$upstream" ] || return 0
 	printf '%s' "$upstream" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]{0,14}$' ||
-		fail 'invalid upstream interface'
-	[ "$upstream" != "$iface" ] || fail 'upstream interface creates a loop'
+		fail '上游接口无效'
+	[ "$upstream" != "$iface" ] || fail '上游接口会造成路由环路'
 	status=$($UBUS_BIN call "network.interface.$upstream" status 2>/dev/null) ||
-		fail 'upstream interface is unavailable'
+		fail '上游接口不可用'
 	route_device=$(printf '%s\n' "$status" | "$JSONFILTER_BIN" -e '@.l3_device' 2>/dev/null || true)
-	valid_device "$route_device" || fail 'upstream interface has no L3 device'
-	[ -e "/sys/class/net/$route_device" ] || fail 'upstream L3 device is unavailable'
-	[ "$route_device" != "$iface" ] || fail 'upstream interface creates a loop'
+	valid_device "$route_device" || fail '上游接口没有 L3 设备'
+	[ -e "/sys/class/net/$route_device" ] || fail '上游 L3 设备不可用'
+	[ "$route_device" != "$iface" ] || fail '上游接口会造成路由环路'
 	endpoint=$(sed -n 's/^[[:space:]]*Endpoint[[:space:]]*=[[:space:]]*\([0-9.]*\):[0-9][0-9]*[[:space:]]*$/\1/p' "$CONFIG" | sed -n '1p')
-	valid_ipv4 "$endpoint" || fail 'invalid endpoint for upstream route'
+	valid_ipv4 "$endpoint" || fail '用于上游路由的端点无效'
 	route_endpoint=$endpoint
 	default_route=$("$IP_BIN" -4 route show default dev "$route_device" 2>/dev/null | sed -n '1p')
 	route_gateway=$(printf '%s\n' "$default_route" | sed -n 's/.*[[:space:]]via[[:space:]]\([0-9.]*\).*/\1/p')
 	if [ -n "$route_gateway" ]; then
-		valid_ipv4 "$route_gateway" || fail 'invalid upstream gateway'
+		valid_ipv4 "$route_gateway" || fail '上游网关无效'
 		"$IP_BIN" -4 route replace "$route_endpoint/32" via "$route_gateway" \
-			dev "$route_device" metric 42760 || fail 'could not route WARP endpoint through upstream interface'
+			dev "$route_device" metric 42760 || fail '无法通过上游接口路由 WARP 端点'
 	else
 		"$IP_BIN" -4 route replace "$route_endpoint/32" dev "$route_device" \
-			metric 42760 || fail 'could not route WARP endpoint through upstream interface'
+			metric 42760 || fail '无法通过上游接口路由 WARP 端点'
 	fi
 }
 
 iface=${1:-}
-valid_interface "$iface" || fail 'invalid interface name'
-[ -x "$AWG_GO_BIN" ] || fail 'AmneziaWG daemon is missing'
-[ -x "$AWG_CTL_BIN" ] || fail 'AmneziaWG controller is missing'
-[ -x "$JSONFILTER_BIN" ] || fail 'jsonfilter is missing'
-[ -x "$IP_BIN" ] || fail 'ip is missing'
-[ -x "$UCI_BIN" ] || fail 'uci is missing'
-[ -x "$UBUS_BIN" ] || fail 'ubus is missing'
-[ -s "$ACCOUNT" ] || fail 'WARP account is missing'
-[ -s "$CONFIG" ] || fail 'AmneziaWG configuration is missing'
+valid_interface "$iface" || fail '接口名无效'
+[ -x "$AWG_GO_BIN" ] || fail '缺少 AmneziaWG 守护进程'
+[ -x "$AWG_CTL_BIN" ] || fail '缺少 AmneziaWG 控制器'
+[ -x "$JSONFILTER_BIN" ] || fail '缺少 jsonfilter'
+[ -x "$IP_BIN" ] || fail '缺少 ip'
+[ -x "$UCI_BIN" ] || fail '缺少 uci'
+[ -x "$UBUS_BIN" ] || fail '缺少 ubus'
+[ -s "$ACCOUNT" ] || fail '缺少 WARP 账号'
+[ -s "$CONFIG" ] || fail '缺少 AmneziaWG 配置'
 
 ipv4=$($JSONFILTER_BIN -i "$ACCOUNT" -e '@.ipv4' 2>/dev/null || true)
 ipv6=$($JSONFILTER_BIN -i "$ACCOUNT" -e '@.ipv6' 2>/dev/null || true)
-valid_ipv4 "$ipv4" || fail 'invalid WARP IPv4 address'
-[ -z "$ipv6" ] || valid_ipv6 "$ipv6" || fail 'invalid WARP IPv6 address'
+valid_ipv4 "$ipv4" || fail 'WARP IPv4 地址无效'
+[ -z "$ipv6" ] || valid_ipv6 "$ipv6" || fail 'WARP IPv6 地址无效'
 
 install_upstream_route
 
@@ -115,22 +128,31 @@ child=$!
 attempt=0
 while [ "$attempt" -lt 15 ]; do
 	[ -S "/var/run/amneziawg/$iface.sock" ] && [ -e "/sys/class/net/$iface" ] && break
-	kill -0 "$child" 2>/dev/null || fail 'AmneziaWG daemon stopped during startup'
+	kill -0 "$child" 2>/dev/null || fail 'AmneziaWG 守护进程在启动期间退出'
 	sleep 1
 	attempt=$((attempt + 1))
 done
-[ -S "/var/run/amneziawg/$iface.sock" ] || fail 'AmneziaWG control socket was not created'
+[ -S "/var/run/amneziawg/$iface.sock" ] || fail 'AmneziaWG 控制套接字未创建'
 
-"$AWG_CTL_BIN" setconf "$iface" "$CONFIG" || fail 'could not apply AmneziaWG configuration'
+"$AWG_CTL_BIN" setconf "$iface" "$CONFIG" || fail '无法应用 AmneziaWG 配置'
 mtu=$(sed -n 's/^[[:space:]]*# MTU: \([0-9][0-9]*\)[[:space:]]*$/\1/p' "$CONFIG" | sed -n '1p')
 case "$mtu" in ''|*[!0-9]*) mtu=1280 ;; esac
-"$IP_BIN" link set dev "$iface" mtu "$mtu" || fail 'could not set tunnel MTU'
-"$IP_BIN" address replace "$ipv4/32" dev "$iface" || fail 'could not set WARP IPv4 address'
-if [ -n "$ipv6" ] && [ -r /proc/sys/net/ipv6/conf/all/disable_ipv6 ] &&
-	[ "$(sed -n '1p' /proc/sys/net/ipv6/conf/all/disable_ipv6)" != 1 ]; then
-	"$IP_BIN" -6 address replace "$ipv6/128" dev "$iface" || fail 'could not set WARP IPv6 address'
+"$IP_BIN" link set dev "$iface" mtu "$mtu" || fail '无法设置隧道 MTU'
+"$IP_BIN" address replace "$ipv4/32" dev "$iface" || fail '无法设置 WARP IPv4 地址'
+# 同时检查 all 和 default 的 disable_ipv6：新接口会继承 default 设置；
+# 如果 IPv6 被全局禁用，跳过 IPv6 地址配置，避免整条隧道启动失败。
+ipv6_disabled=0
+if [ -r /proc/sys/net/ipv6/conf/all/disable_ipv6 ] &&
+	[ "$(sed -n '1p' /proc/sys/net/ipv6/conf/all/disable_ipv6)" = 1 ]; then
+	ipv6_disabled=1
+elif [ -r /proc/sys/net/ipv6/conf/default/disable_ipv6 ] &&
+	[ "$(sed -n '1p' /proc/sys/net/ipv6/conf/default/disable_ipv6)" = 1 ]; then
+	ipv6_disabled=1
 fi
-"$IP_BIN" link set dev "$iface" up || fail 'could not bring up the tunnel'
+if [ -n "$ipv6" ] && [ "$ipv6_disabled" -eq 0 ]; then
+	"$IP_BIN" -6 address replace "$ipv6/128" dev "$iface" || fail '无法设置 WARP IPv6 地址'
+fi
+"$IP_BIN" link set dev "$iface" up || fail '无法启用隧道'
 
 wait "$child"
 exit $?

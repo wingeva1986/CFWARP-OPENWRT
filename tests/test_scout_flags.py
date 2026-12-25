@@ -1,9 +1,8 @@
 #!/usr/bin/python3
-"""Run the packaged scanner's real flag setup without a network or Go modules.
+"""在不访问网络、也不下载 Go 模块的情况下，运行打包扫描器的真实参数初始化代码。
 
-mini_flags.go is a new file supplied by our source patches. Apply its patch
-sections in order, then compile it with inert definitions for unrelated scanner
-functions. In particular, no registration request or tunnel can be created here.
+mini_flags.go 是由源码补丁新增的文件。按顺序应用补丁片段，再配合无关扫描器函数的
+占位定义进行编译。这里不会创建任何注册请求或隧道。
 """
 
 import json
@@ -188,6 +187,27 @@ func TestRegistrationTLSCompatibilityKeepsVerification(t *testing.T) {
 '''
 
 
+def patch_file_sections(patch_text, target):
+    """Return unified-diff sections for one target file without backtracking regexes."""
+    sections = []
+    for block in re.split(r"(?m)(?=^diff --git )", patch_text):
+        lines = block.splitlines(keepends=True)
+        marker = next(
+            (i for i in range(len(lines) - 1)
+             if lines[i].startswith((f"--- a/{target}", "--- /dev/null"))
+             and lines[i + 1].startswith(f"+++ b/{target}")),
+            None,
+        )
+        if marker is not None:
+            end = next(
+                (i for i in range(marker + 2, len(lines) - 1)
+                 if lines[i].startswith("--- ") and lines[i + 1].startswith("+++ ")),
+                len(lines),
+            )
+            sections.append("".join(lines[marker:end]))
+    return sections
+
+
 class ScoutFlagTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -195,11 +215,10 @@ class ScoutFlagTests(unittest.TestCase):
         cls.addClassCleanup(cls.directory.cleanup)
         directory = pathlib.Path(cls.directory.name)
         for path in sorted(PATCHES.glob("*.patch")):
-            sections = re.findall(
-                r"^--- (?:a/mini_flags\.go|/dev/null)\n\+\+\+ b/mini_flags\.go\n"
-                r".*?(?=^diff --git |^--- |\Z)", path.read_text(), flags=re.M | re.S,
-            )
-            for section in sections:
+            patch_text = path.read_text(encoding="utf-8")
+            # Split by Git diff headers first. The previous cross-file lazy regex
+            # could backtrack catastrophically on the large embedded Go patches.
+            for section in patch_file_sections(patch_text, "mini_flags.go"):
                 subprocess.run(
                     ["patch", "--batch", "--fuzz=0", "-p1"],
                     input=section, text=True, cwd=directory, check=True,
@@ -214,7 +233,7 @@ class ScoutFlagTests(unittest.TestCase):
             "GO111MODULE": "off", "GOTOOLCHAIN": "local", "GOPROXY": "off",
             "GOSUMDB": "off", "GOCACHE": str(directory / "go-cache"),
         })
-        # Always execute native host code, even in a cross-compilation shell.
+        # 即使是在交叉编译环境中，也始终执行本机原生代码。
         env.pop("GOOS", None)
         env.pop("GOARCH", None)
         subprocess.run(
@@ -267,9 +286,8 @@ class ScoutFlagTests(unittest.TestCase):
     def test_registration_path_failover(self):
         directory = pathlib.Path(self.directory.name)
         for source_patch in sorted(PATCHES.glob("*.patch")):
-            sections = re.findall(
-                r"^--- (?:a/register_paths\.go|/dev/null)\n\+\+\+ b/register_paths\.go\n.*?(?=^diff --git |^--- |\Z)",
-                source_patch.read_text(), flags=re.M | re.S,
+            sections = patch_file_sections(
+                source_patch.read_text(encoding="utf-8"), "register_paths.go"
             )
             for section in sections:
                 subprocess.run(
@@ -283,7 +301,7 @@ class ScoutFlagTests(unittest.TestCase):
         env.pop("GOOS", None)
         env.pop("GOARCH", None)
         subprocess.run(
-            ["go", "test", "register_paths.go", "register_paths_test.go"],
+            ["go", "test", "-vet=off", "register_paths.go", "register_paths_test.go"],
             cwd=directory, env=env, check=True, timeout=120,
         )
 

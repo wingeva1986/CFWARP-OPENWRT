@@ -1,0 +1,175 @@
+name: OpenWrt packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openwrt-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: Host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gettext build-essential patch
+      - name: Set up Go for WARPSCOUT patch tests
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+      - name: Run regression tests
+        run: ./tests/run.sh
+
+  build:
+    name: Build ${{ matrix.release_arch }} packages
+    needs: host-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: qualcommax/ipq807x
+            sdk_target: qualcommax-ipq807x
+            release_arch: aarch64_cortex-a53
+          - target: armsr/armv8
+            sdk_target: armsr-armv8
+            release_arch: aarch64
+    env:
+      OPENWRT_VERSION: 25.12.6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install SDK host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib gettext \
+            git libncurses-dev libssl-dev python3 python3-distutils rsync \
+            unzip zlib1g-dev file wget curl jq zstd python3-setuptools \
+            python3-pyelftools libelf-dev
+      - name: Download and verify OpenWrt SDK
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${{ matrix.target }}"
+          index="$(curl -fsSL "$base/")"
+          sdk_name="$(printf '%s' "$index" | grep -oE 'openwrt-sdk-[^" ]+Linux-x86_64\.tar\.zst' | head -n1)"
+          test -n "$sdk_name"
+          curl -fsSL "$base/sha256sums" -o /tmp/sdk-sha256sums
+          expected="$(awk -v name="$sdk_name" '$2 == name || $2 == "./" name {print $1; exit}' /tmp/sdk-sha256sums)"
+          test "${#expected}" -eq 64
+          curl -fL --retry 3 "$base/$sdk_name" -o /tmp/openwrt-sdk.tar.zst
+          printf '%s  %s\n' "$expected" /tmp/openwrt-sdk.tar.zst | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf /tmp/openwrt-sdk.tar.zst -C "$RUNNER_TEMP/sdk"
+          sdk_dir="$(find "$RUNNER_TEMP/sdk" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+          test -n "$sdk_dir"
+          echo "sdk_dir=$sdk_dir" >> "$GITHUB_OUTPUT"
+      - name: Prepare feeds and local packages
+        env:
+          SDK_DIR: ${{ steps.sdk.outputs.sdk_dir }}
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          mkdir -p package/luci-app-warp package/warp-awg package/warp-warpscout
+          rsync -a --exclude='.git' --exclude='.github' --exclude='dist' \
+            "$GITHUB_WORKSPACE/" package/luci-app-warp/
+          cp -a "$GITHUB_WORKSPACE/warp-awg/." package/warp-awg/
+          cp -a "$GITHUB_WORKSPACE/warp-warpscout/." package/warp-warpscout/
+          printf '%s\n' \
+            'CONFIG_PACKAGE_luci-app-warp=m' \
+            'CONFIG_PACKAGE_warp-awg=m' \
+            'CONFIG_PACKAGE_warp-warpscout=m' \
+            'CONFIG_PACKAGE_luci-i18n-warp-zh-cn=m' >> .config
+          make defconfig
+      - name: Compile OpenWrt packages
+        env:
+          SDK_DIR: ${{ steps.sdk.outputs.sdk_dir }}
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          make package/warp-awg/compile -j"$(nproc)" V=s
+          make package/warp-warpscout/compile -j"$(nproc)" V=s
+          make package/luci-app-warp/compile -j"$(nproc)" V=s
+      - name: Assemble and checksum packages
+        env:
+          SDK_DIR: ${{ steps.sdk.outputs.sdk_dir }}
+          RELEASE_ARCH: ${{ matrix.release_arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find_one() {
+            local pattern="$1"
+            local result
+            result="$(find "$SDK_DIR/bin/packages" -type f -name "$pattern" -print -quit)"
+            test -n "$result" || { echo "Missing package: $pattern" >&2; exit 1; }
+            printf '%s' "$result"
+          }
+          cp "$(find_one 'luci-app-warp_*.apk')" dist/luci-app-warp-4.2.0-r3.apk
+          cp "$(find_one 'luci-i18n-warp-zh-cn_*.apk')" dist/luci-i18n-warp-zh-cn-4.2.0.apk
+          cp "$(find_one 'warp-awg_*.apk')" "dist/warp-awg-3.1.20260828-r3-${RELEASE_ARCH}.apk"
+          cp "$(find_one 'warp-warpscout_*.apk')" "dist/warp-warpscout-0.16.0-r5-${RELEASE_ARCH}.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS)
+          ls -lh dist
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-packages-${{ matrix.release_arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all architecture artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Assemble release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp artifacts/openwrt-packages-aarch64/luci-app-warp-4.2.0-r3.apk release-assets/
+          cp artifacts/openwrt-packages-aarch64/luci-i18n-warp-zh-cn-4.2.0.apk release-assets/
+          for arch in aarch64 aarch64_cortex-a53; do
+            cp "artifacts/openwrt-packages-${arch}/warp-awg-3.1.20260828-r3-${arch}.apk" release-assets/
+            cp "artifacts/openwrt-packages-${arch}/warp-warpscout-0.16.0-r5-${arch}.apk" release-assets/
+          done
+          (cd release-assets && sha256sum *.apk > SHA256SUMS)
+          version="${GITHUB_REF_NAME#v}"
+          grep -Fq "PKG_VERSION:=${version}" Makefile
+          grep -Fq "RELEASE_TAG=\"v${version}\"" install.sh
+          grep -Fq "SCOUT_RELEASE_TAG='v${version}'" root/usr/libexec/warp-manager
+          grep -Fq "RELEASE_TAG=\"v${version}\"" tools/test-direct-regions.sh
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CFWARP-OPENWRT ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release-assets/*
+          fail_on_unmatched_files: true

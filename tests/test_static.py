@@ -64,7 +64,7 @@ class PackageTests(unittest.TestCase):
             )
             result = subprocess.run([output], text=True, capture_output=True)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("setconf INTERFACE FILE", result.stderr)
+            self.assertIn("用法: warp-awgctl", result.stderr)
 
     def test_awg_controller_uapi(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -193,18 +193,21 @@ PersistentKeepalive = 25
         scout_minimal_patch = (ROOT / "warp-warpscout/patches/110-minimal-helper.patch").read_text(encoding="utf-8")
 
         self.assertIn('SCOUT_BIN="${WARP_SCOUT_BIN:-}"', manager)
+        self.assertIn('SCOUT_CACHE_BIN="${WARP_SCOUT_CACHE_BIN:-$STATE_DIR/warpscout}"', manager)
         self.assertIn("ensure_scout()", manager)
+        self.assertIn("scout_cache_valid()", manager)
+        self.assertIn('mv -f -- "$cache_tmp" "$SCOUT_CACHE_BIN"', manager)
         self.assertIn("scout_integrity_failed", manager)
         self.assertIn("warp-warpscout-$SCOUT_VERSION-$architecture.apk", manager)
         self.assertIn("command -v apk", manager)
         self.assertIn("command -v sha256sum", manager)
         self.assertIn("command -v ip", manager)
-        self.assertIn("Missing executable or file", manager)
+        self.assertIn("缺少可执行文件或文件", manager)
         self.assertIn("--proto awg", manager)
         self.assertIn("--gen-i1 quic", manager)
         self.assertIn('--tunnel-jobs "$SCOUT_JOBS"', manager)
         self.assertIn('SCOUT_JOBS="${WARP_SCOUT_JOBS:-2}"', manager)
-        self.assertIn("SCOUT_FAST_TARGETS='162.159.192.0/24,188.114.96.0/24,188.114.97.0/24'", manager)
+        self.assertIn("SCOUT_FAST_TARGETS='8.35.211.0/24,8.39.125.0/24,8.47.69.0/24'", manager)
         self.assertIn("SCOUT_PING_TARGET='8.8.8.8'", manager)
         self.assertIn('if [ "$CFG_SCAN_SAMPLE" -gt 1 ]', manager)
         self.assertNotIn("INITIAL_SCAN", manager)
@@ -216,6 +219,7 @@ PersistentKeepalive = 25
         self.assertIn("--exclude-country", manager)
         self.assertIn('--country "$CFG_NODE_COUNTRIES"', manager)
         self.assertIn('--node "$CFG_NODES"', manager)
+        self.assertIn("cfg_get_compat nodes '' 'hkg,nrt,sin'", manager)
         self.assertIn('--interface "$UPSTREAM_DEVICE"', manager)
         self.assertIn("connect_tunnel 'reconnected' 0 0", manager)
         self.assertIn("connect_tunnel 'rescanned' 1 0", manager)
@@ -225,13 +229,13 @@ PersistentKeepalive = 25
         self.assertIn("/usr/libexec/warp-awgctl", runner)
         self.assertIn('address replace "$ipv4/32"', runner)
         self.assertIn("install_upstream_route", runner)
-        self.assertIn("restarting the current endpoint", watchdog)
+        self.assertIn("正在重启当前端点", watchdog)
         self.assertIn("$MANAGER recover", watchdog)
         self.assertIn('MAX_FAILURES="${WARP_WATCHDOG_FAILURES:-5}"', watchdog)
         self.assertIn('LATENCY_FAILURES="${WARP_WATCHDOG_LATENCY_FAILURES:-3}"', watchdog)
         self.assertIn('$MANAGER optimize "$latency_ms"', watchdog)
         self.assertIn('measure_latency "$iface"', watchdog)
-        self.assertIn('Latency optimization: current $OPTIMIZE_ENDPOINT', manager)
+        self.assertIn('延迟优化：当前端点 $OPTIMIZE_ENDPOINT', manager)
         self.assertIn('$SCOUT_FAST_TARGETS,$current_ip/32', manager)
         self.assertIn("'endpoint_kept'", manager)
         self.assertIn("last_rx=0", watchdog)
@@ -244,8 +248,8 @@ PersistentKeepalive = 25
         self.assertIn("warp-awgctl.c", awg_package)
         batch_size = re.search(r"^\+\s*IdealBatchSize\s*=\s*(\d+)", awg_memory_patch, re.M)
         self.assertIsNotNone(batch_size)
-        # The Linux UDP GRO path reserves one slot per group of 64 datagrams.
-        # A smaller batch produces an empty ReadBatch slice and panics.
+        # Linux UDP GRO 路径每 64 个数据报为一组预留一个槽位。
+        # 更小的批次会产生空的 ReadBatch 切片并导致 panic。
         self.assertGreaterEqual(int(batch_size.group(1)), 64)
         self.assertIn("GOMEMLIMIT=48MiB", init)
         self.assertIn("WG_PROCESS_FOREGROUND=1", init)
@@ -280,8 +284,8 @@ PersistentKeepalive = 25
         self.assertIn('!strcmp(field, "rx_bytes")', text)
         self.assertNotIn('!strcmp(field, "private_key")', text)
         self.assertNotIn('!strcmp(field, "public_key")', text)
-        self.assertIn("key must be 32-byte base64", text)
-        self.assertIn("endpoint must contain a numeric IPv4 address and port", text)
+        self.assertIn("私钥必须是 32 字节的 base64 编码", text)
+        self.assertIn("端点必须包含数字形式的 IPv4 地址和端口", text)
 
     def test_runtime_start_reports_the_failed_phase(self):
         manager = MANAGER.read_text(encoding="utf-8")
@@ -317,15 +321,21 @@ PersistentKeepalive = 25
 
     def test_translations_compile(self):
         with tempfile.NamedTemporaryFile() as output:
-            subprocess.run(["msgfmt", "-c", "-o", output.name, ROOT / "po/ru/warp.po"], check=True)
+            subprocess.run(["msgfmt", "-c", "-o", output.name, ROOT / "po/zh_Hans/warp.po"], check=True)
 
-    def test_frontend_messages_are_in_both_catalogs(self):
+    def test_frontend_messages_are_in_all_catalogs(self):
         frontend = FRONTEND.read_text(encoding="utf-8")
-        messages = set(re.findall(r"_\('([^']+)'\)", frontend))
-        for catalog_path in [ROOT / "po/templates/warp.pot", ROOT / "po/ru/warp.po"]:
+        messages = set(re.findall(r"_\\('([^']+)'\\)", frontend))
+        for catalog_path in [
+            ROOT / "po/templates/warp.pot",
+            ROOT / "po/zh_Hans/warp.po",
+        ]:
             catalog = catalog_msgids(catalog_path)
             for message in messages:
                 self.assertIn(message, catalog, f"{message!r} missing from {catalog_path}")
+        # 简体中文翻译目录必须覆盖所有界面消息，且不能存在空翻译。
+        zh_po = (ROOT / "po/zh_Hans/warp.po").read_text(encoding="utf-8")
+        self.assertNotIn('msgstr ""\n\n#:', zh_po)
 
     def test_package_dependencies(self):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
@@ -349,6 +359,11 @@ PersistentKeepalive = 25
         self.assertIn("OPENWRT_ARCH", installer)
         self.assertIn('RELEASE_TAG="v4.2.0"', installer)
         self.assertIn('uci set warp.main.sni="$MASKING_SNI"', installer)
+        self.assertIn('I18N_PACKAGE="luci-i18n-warp-zh-cn-4.2.0.apk"', installer)
+        self.assertIn('NODES="${WARP_NODES-hkg,nrt,sin}"', installer)
+        self.assertIn("NODES='hkg,nrt,sin'", installer)
+        config = (ROOT / "root/etc/config/warp").read_text(encoding="utf-8")
+        self.assertIn("option nodes 'hkg,nrt,sin'", config)
 
     def test_latency_watchdog_defaults(self):
         config = (ROOT / "root/etc/config/warp").read_text(encoding="utf-8")
@@ -371,20 +386,22 @@ PersistentKeepalive = 25
             probe.index('apk --allow-untrusted extract'),
         )
 
-    def test_temporary_scanner_checksums_match_release_manifest(self):
+    def test_scanner_checksums_are_loaded_from_release_manifest(self):
         manager = MANAGER.read_text(encoding="utf-8")
-        manifest = (ROOT / "release/SHA256SUMS").read_text(encoding="utf-8")
-        checksums = dict(
-            reversed(line.split()) for line in manifest.splitlines() if line.strip()
-        )
-        expected = {
-            "aarch64": checksums["warp-warpscout-0.16.0-r5-aarch64.apk"],
-            "aarch64_cortex-a53": checksums[
-                "warp-warpscout-0.16.0-r5-aarch64_cortex-a53.apk"
-            ],
-        }
-        self.assertIn(f"SCOUT_SHA_AARCH64='{expected['aarch64']}'", manager)
-        self.assertIn(f"SCOUT_SHA_A53='{expected['aarch64_cortex-a53']}'", manager)
+        probe = (ROOT / "tools/test-direct-regions.sh").read_text(encoding="utf-8")
+        for source in (manager, probe):
+            self.assertIn('"$SCOUT_RELEASE_URL/SHA256SUMS"', source) if source is manager else self.assertIn('"$RELEASE_URL/SHA256SUMS"', source)
+            self.assertIn("$2 == name", source)
+            self.assertIn("scout_integrity_failed", manager) if source is manager else self.assertIn("临时扫描器的 SHA-256 校验不匹配", probe)
+        self.assertNotIn("SCOUT_SHA_AARCH64", manager)
+        self.assertNotIn("SCOUT_SHA_A53", manager)
+
+    def test_release_metadata_is_generated_by_ci(self):
+        workflow = ROOT / ".github/workflows/build.yml"
+        self.assertTrue(workflow.is_file())
+        text = workflow.read_text(encoding="utf-8")
+        self.assertIn("sha256sum", text)
+        self.assertIn("softprops/action-gh-release", text)
 
 
 if __name__ == "__main__":

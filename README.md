@@ -1,63 +1,75 @@
-# OpenWrt 的 Cloudflare WARP
+# OpenWrt 版 WARP
 
-这是一个轻量级 LuCI 应用，用于注册 Cloudflare WARP，并通过用户空间版 AmneziaWG（AWG）创建独立的 `warp` 网络接口。
+轻量级 LuCI 应用：注册 Cloudflare WARP，并通过用户态 AmneziaWG 创建独立的
+`warp` 接口。它不会修改 DNS、防火墙或用户流量的路由：需要你在 Forkop、PBR
+或其他路由系统中自行选择该接口。
 
-本应用**不会修改 DNS、防火墙或用户流量的路由规则**。创建接口后，需要在 Forkop、PBR 或其他策略路由系统中自行选择 `warp` 接口。
-
-常驻安装的组件只有 WARP、LuCI 翻译文件和 AWG 后端。用于注册账户及检测 AWG Endpoint 的精简非交互式辅助程序会临时下载到 `/tmp`，使用 SHA-256 校验，并在首次注册或手动搜索其他 Endpoint 后立即删除。因此，该辅助程序约 9.2 MB 的体积不会长期占用路由器 Flash 空间。
+常驻安装的只有 WARP 本体、LuCI 中文翻译包和 AWG 后端。最小化的非交互式注册与
+AWG 端点探测助手在首次使用时下载到 `/tmp`，经 SHA-256 校验并解包后复制到
+`/etc/warp/warpscout`，同时写入 `/etc/warp/warpscout.meta` 记录版本、架构和
+二进制校验值；临时文件随即删除。重启或后续扫描会直接复用该缓存，只有缓存缺失、
+校验失败或扫描器版本/架构变化时才重新下载。它会长期占用约 9.2 MB 存储空间。
 
 ## 安装
 
-目前支持使用 `apk` 包管理器的 OpenWrt，目标架构为 `aarch64` 和 `aarch64_cortex-a53`：
+支持使用 `apk` 的 OpenWrt 上的 `aarch64` 与 `aarch64_cortex-a53`：
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/BAzeRlok/CFWARP-OPENWRT/main/install.sh | sh
+wget -qO- https://raw.githubusercontent.com/wingeva1986/CFWARP-OPENWRT/main/install.sh | sh
 ```
 
-也可以向安装脚本传入可选参数：
+可以向安装脚本传递可选参数：
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/BAzeRlok/CFWARP-OPENWRT/main/install.sh |
+wget -qO- https://raw.githubusercontent.com/wingeva1986/CFWARP-OPENWRT/main/install.sh |
 WARP_SNI=ozon.ru \
 WARP_NODE_COUNTRIES=NL \
-WARP_NODES=AMS \
+WARP_NODES=hkg,nrt,sin \
 WARP_EXCLUDE_NODE_COUNTRIES=RU \
 WARP_EXCLUDE_NODES=DME \
 WARP_UPSTREAM_INTERFACE=foreign_awg sh
 ```
 
-所有下载的 APK 软件包和临时扫描程序都会使用项目发布的 SHA-256 值进行校验。重新安装时，如果没有通过对应环境变量指定新值，则保留已有设置。旧版本遗留的 `warp-warpscout` 软件包会自动删除。
+`WARP_NODES` 默认是 `hkg,nrt,sin`；显式设置为空字符串可取消 colo 过滤。所有下载的
+APK 和扫描器都会按公开的 SHA-256 校验。重复安装时会保留现有设置，除非设置了对应
+的环境变量；已有配置中的空节点列表会迁移为 `hkg,nrt,sin`。旧版本遗留的
+`warp-warpscout` 包会被自动删除。
+安装脚本会安装 `luci-i18n-warp-zh-cn` 中文语言包；如果发布资产中暂时没有中文包，
+仍会完成核心功能安装（界面显示英文源文案），待构建发布后即可自动启用中文。
 
 ## 管理
 
-打开 LuCI：**网络 → WARP**。
+打开 LuCI → 网络 → WARP。
 
-- **重新连接**：快速重启当前 Endpoint，不执行节点搜索。
-- **寻找其他 Endpoint**：下载临时扫描程序，使用真实流量检测候选节点，并保存检测结果最好的节点。
-- **Watchdog（看门狗）**：连续 5 次检查失败后，重启当前 Endpoint；此过程不会扫描节点，也不会下载辅助组件。
-- **延迟监控**：测量隧道内部的平均 Ping。连续 3 次超过阈值后，将当前 Endpoint 与新候选节点进行比较；只有扫描器选出更好的其他 Endpoint 时才会切换。自动搜索频率不高于每 30 分钟一次。
+- 「重新连接」会快速重启当前端点，不执行端点搜索。
+- 「查找其他端点」会使用已缓存的扫描器，用真实流量验证候选端点并保存最佳结果；
+  缓存缺失或损坏时才自动下载。
+- 首次快速扫描优先检查 `8.35.211.0/24`、`8.39.125.0/24`、`8.47.69.0/24`，
+  并按 colo 过滤 `hkg,nrt,sin`。
+- 看门狗在连续五次检查失败后，会重启当前端点，不扫描也不下载辅助组件。
+- 延迟监控会测量隧道内的平均 ping。连续三次超过阈值后，它会将当前端点与新鲜
+  候选进行比较，只有扫描器选出另一个更优端点时才切换。自动搜索最多每 30 分钟
+  执行一次（冷却时间重启后仍会保留）。
 
-### 主要设置
+主要设置：
 
-- 网络接口：`warp`。
-- MTU：`1280`。
-- Persistent Keepalive（持久保活）：`25` 秒。
-- 高延迟阈值：`250` 毫秒。
-- 每个子网的候选节点数量：`3`。增加该值可以扩大搜索深度，但会增加搜索耗时和临时内存占用。
-- 伪装名称：仅用于第一个 AWG 数据包。
-- 指定国家和排除国家：指 Cloudflare **入口节点**所在国家。
-- 指定节点和排除节点：使用三字母城市代码，例如 `AMS` 或 `DME`。
-- 上游接口：用于连接 WARP Endpoint 的现有境外隧道接口。
+- 接口 —— `warp`；
+- MTU —— `1280`；
+- 持久保活（Persistent Keepalive）—— `25` 秒；
+- 高延迟阈值 —— `250` 毫秒；
+- 每个子网的候选数 —— `3`；增大可提高搜索深度，但会消耗更多时间和临时内存；
+- 伪装主机名 —— 仅用于首个 AWG 数据包；
+- 必需与排除的国家/地区 —— Cloudflare 入口节点所在国家/地区；
+- 必需与排除的节点 —— 三字母代码，默认必需节点为 `hkg,nrt,sin`；
+- 上游接口 —— 已有的境外隧道，用于连接 WARP 端点。
 
-> **注意：**选择 `AMS` 节点或指定入口节点国家为 `NL`，并不能保证获得荷兰公网 IP。Cloudflare 使用 Anycast 网络，WARP 出口通常位于建立会话的位置附近。
->
-> 如果希望通过荷兰网络接入，可以先建立自己的荷兰 AWG 或 VPN 隧道，再将该隧道在 OpenWrt 中的逻辑接口名称设置为上游接口。WARP 只会通过该隧道为自己的 IPv4 Endpoint 添加一条精确路由，并在停止时删除该路由。
->
-> 如果必须确保使用荷兰公网 IP，更可靠的方式是将需要指定出口的流量直接路由到自己的荷兰 VPN，而不是再套一层 WARP。
+重要提示：节点 `HKG`/`NRT`/`SIN` 或节点国家 `NL` 并不保证获得对应地区的公网 IP。
+Cloudflare 使用 anycast，通常会分配靠近建立会话位置的 WARP 出口。因此，可以先建立
+自己的 AWG 或 VPN 隧道到目标地区，并把它的 OpenWrt 逻辑接口名填为上游接口。WARP
+只会通过该隧道添加一条到自身 IPv4 端点的点对点路由，并在停止时删除。如果需要严格
+保证目标地区 IP，直接把所需流量导向自己的目标地区 VPN 更可靠，而不是叠加第二层 WARP。
 
-## 检查运行状态
-
-执行以下命令查看状态、接口统计信息和相关日志：
+检查状态：
 
 ```sh
 /usr/libexec/warp-manager status
@@ -65,9 +77,8 @@ ip -s link show dev warp
 logread -e warp-awg -e warp-watchdog -e warp
 ```
 
-状态信息会显示 Endpoint、Cloudflare 实际观测到的节点和出口国家，以及最近一次有效的延迟测量结果（前提是 Watchdog 已执行过检测）。
-
-可以通过以下命令手动检查 WARP 出口，且不会改变系统默认路由：
+状态中会显示端点、观测到的 Cloudflare 节点和出口国家/地区，以及看门狗最近一次
+有效延迟测量值。无需修改主路由即可手动检查出口：
 
 ```sh
 curl -4 --interface warp --connect-timeout 10 --max-time 20 \
@@ -75,64 +86,39 @@ curl -4 --interface warp --connect-timeout 10 --max-time 20 \
     grep -E '^(ip|colo|loc|warp|gateway)='
 ```
 
-预期结果中应包含：
+预期值为 `warp=on`。
 
-```text
-warp=on
-```
-
-其中，`ip` 表示公网出口 IP，`colo` 表示 Cloudflare 数据中心代码，`loc` 表示出口国家代码，`warp` 表示 WARP 状态。
-
-## 检查 WAN 能否直连境外 Cloudflare 节点
-
-可以在不改变当前 WARP 配置的情况下，检测 WAN 是否能够直连附近的境外 Cloudflare 节点：
+在不修改当前 WARP 配置的情况下，检查通过 WAN 是否可直接访问最近的境外
+Cloudflare 节点：
 
 ```sh
 wget -qO /tmp/warp-region-test.sh \
-    https://raw.githubusercontent.com/BAzeRlok/CFWARP-OPENWRT/main/tools/test-direct-regions.sh
+    https://raw.githubusercontent.com/wingeva1986/CFWARP-OPENWRT/main/tools/test-direct-regions.sh
 sh /tmp/warp-region-test.sh
 ```
 
-脚本会暂时停止正在运行的 WARP，严格通过 WAN 对北欧、中欧和西欧附近节点进行一轮抽样检测，然后恢复原来的隧道。检测范围包括但不限于：
-
-| 国家代码 | 城市代码 | 城市 |
-|---|---|---|
-| FI | HEL | 赫尔辛基 |
-| SE | ARN | 斯德哥尔摩 |
-| EE | TLL | 塔林 |
-| LV | RIX | 里加 |
-| LT | VNO | 维尔纽斯 |
-| PL | WAW | 华沙 |
-| DE | FRA | 法兰克福 |
-| NL | AMS | 阿姆斯特丹 |
-
-该脚本不会修改 UCI 配置或已保存的 Endpoint。
-
-如需进行更深入的检测，可以增加抽样数量：
+脚本会临时停止正在运行的 WARP，仅通过 WAN 对北欧、中欧和西欧的最近节点做一次
+抽样检测，完成后恢复原隧道。列表中包括 `FI/HEL`、`SE/ARN`、`EE/TLL`、
+`LV/RIX`、`LT/VNO`、`PL/WAW`、`DE/FRA` 和 `NL/AMS` 等。UCI 和已保存的端点不会
+被修改。如需更深入的检查：
 
 ```sh
 WARP_TEST_SAMPLE=24 sh /tmp/warp-region-test.sh
 ```
 
-**注意：**报告中的境外 `NODE` 并不意味着最终公网地址也在境外；最终结果应以报告中的 `SEEN AS`（实际观测到的出口）列为准。
+境外的 `NODE` 并不代表境外公网地址：最终结果以报告中的 `SEEN AS` 列为准。
 
-## 管理命令
+管理命令：
 
 ```sh
-# 快速重启当前 Endpoint
-/usr/libexec/warp-manager reconnect
-
-# 重新搜索并应用其他 Endpoint
-/usr/libexec/warp-manager rescan
-
-# 禁用 WARP
+/usr/libexec/warp-manager reconnect  # 快速重启当前端点
+/usr/libexec/warp-manager rescan     # 查找并应用其他端点
 /usr/libexec/warp-manager disable
-
-# 启用 WARP
 /usr/libexec/warp-manager enable
 ```
 
-最后一次自动恢复尝试及当时可用的内存信息会记录在 `/etc/warp/last_recovery`。如果路由器发生意外重启，可以执行以下命令排查：
+最近一次自动恢复尝试以及当时可用内存会记录在 `/etc/warp/last_recovery`。意外
+重启后：
 
 ```sh
 cat /etc/warp/last_recovery 2>/dev/null
@@ -141,7 +127,7 @@ logread | grep -Ei 'warp|oom|out of memory|killed process|watchdog|panic|thermal
 dmesg | grep -Ei 'oom|out of memory|killed process|watchdog|panic|thermal'
 ```
 
-查看最近一次自动 Endpoint 比较结果：
+最近一次自动端点比较结果：
 
 ```sh
 cat /etc/warp/last_optimization 2>/dev/null
@@ -150,54 +136,49 @@ logread -e warp-watchdog
 
 ## 卸载
 
-先注销 WARP 账户并清理相关状态：
-
 ```sh
 /usr/libexec/warp-manager unregister
-```
-
-然后删除软件包：
-
-```sh
 apk del luci-i18n-warp-zh-cn luci-app-warp warp-awg
+rm -f /etc/warp/warpscout /etc/warp/warpscout.meta
 ```
 
-如果系统中还残留旧版本的辅助软件包：
+如果还保留旧版本的辅助包：
 
 ```sh
 apk del warp-warpscout
 ```
 
-## 安全性与兼容性
+## 安全与兼容性
 
-- WARP 密钥和 Token 保存在 `/etc/warp/awg-account.json` 中，文件权限为 `0600`。
-- AWG 配置保存在 `/etc/warp/awg.conf` 中，文件权限为 `0600`。
-- 临时扫描程序仅在注册账户或手动搜索 Endpoint 时下载。
-- 用户空间后端不依赖特定内核版本，也不需要安装 `kmod-amneziawg`。
-- 不会自动修改 Zapret、sing-box、Forkop、PBR、DNS 或防火墙配置。
-- 未指定上游接口时，本应用不会主动添加路由。
-- 同一个网络接口内部支持 IPv4 和 IPv6；Endpoint 传输使用 IPv4/UDP。
+- 密钥和令牌保存在 `/etc/warp/awg-account.json`，权限为 `0600`；
+- AWG 配置保存在 `/etc/warp/awg.conf`，权限为 `0600`；
+- 扫描器缓存在 `/etc/warp/warpscout`，元数据为 `/etc/warp/warpscout.meta`；仅在
+  缺失、校验失败或版本/架构变化时重新下载；
+- 用户态后端不依赖内核版本，也不需要 `kmod-amneziawg`；
+- 不会自动修改 Zapret、sing-box、Forkop、PBR、DNS 和防火墙；
+- 未设置上游接口时，应用不会添加任何路由；
+- IPv4 和 IPv6 可在同一接口内使用，传输端点使用 IPv4/UDP。
 
-## 编译
+## 构建与自动发布
 
-仓库根目录用于构建 LuCI 软件包。
+本仓库通过 GitHub Actions 自动执行主机端测试，并使用 OpenWrt 25.12.6 SDK
+构建 `aarch64`（armsr/armv8）和 `aarch64_cortex-a53`（qualcommax/ipq807x）两套 APK。
+每套构建包含 LuCI 主程序、中文语言包、用户态 AWG 后端和 WARPSCOUT 辅助包。
 
-- `warp-awg/`：包含用户空间版 AmneziaWG 及精简 UAPI 控制器的 OpenWrt 构建配方。
-- `warp-warpscout/`：包含专用临时辅助程序的构建配方，该程序用于注册 WARP 账户及检测 AWG Endpoint。
+- 推送到 `main` 或提交 Pull Request：自动测试并构建 APK，作为 Actions Artifact 保存。
+- 推送 `v*` 标签：自动构建、生成 `SHA256SUMS` 并创建 GitHub Release。
+- 发布清单由同一次构建产生，安装器和首次下载 WARPSCOUT 的管理器均从该清单校验 APK，避免硬编码旧构建哈希。
 
-运行测试：
+本地运行主机端测试：
 
 ```sh
+# Debian/Ubuntu
+sudo apt-get update && sudo apt-get install -y gettext build-essential
 ./tests/run.sh
 ```
 
-编译生成的 APK 和 `SHA256SUMS` 文件位于 [GitHub 最新 Release](https://github.com/BAzeRlok/CFWARP-OPENWRT/releases/latest)。
-
-此前的 Masque 实现保留在 [`archive/masque-v2.0.1` 分支](https://github.com/BAzeRlok/CFWARP-OPENWRT/tree/archive/masque-v2.0.1)。
-
-
-## 中文界面
-
-本仓库提供简体中文 LuCI 翻译，语言文件位于 `po/zh-cn/warp.po`。安装脚本会安装 `luci-i18n-warp-zh-cn` 软件包。请在 LuCI 的语言设置中选择简体中文，以显示中文界面。
-
-旧版俄语翻译已从本仓库移除。
+构建结果和校验清单位于
+[GitHub Actions](https://github.com/wingeva1986/CFWARP-OPENWRT/actions) 与
+[GitHub Releases](https://github.com/wingeva1986/CFWARP-OPENWRT/releases)。
+旧实现保存在分支
+[`archive/masque-v2.0.1`](https://github.com/wingeva1986/CFWARP-OPENWRT/tree/archive/masque-v2.0.1)。

@@ -80,4 +80,4 @@ grep -qx 'optimize 500' "$work/manager.calls"
 awk '$3 == 500 { found = 1 } END { exit !found }' "$work/latency"
 grep -q 'result=.*endpoint_kept' "$work/state/last_optimization"
 
-printf '%s\n' 'Watchdog latency test: OK'
+printf '%s\n' '看门狗延迟测试通过'

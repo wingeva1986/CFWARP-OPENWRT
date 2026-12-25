@@ -3,7 +3,7 @@
 set -eu
 umask 077
 
-REPOSITORY="BAzeRlok/CFWARP-OPENWRT"
+REPOSITORY="wingeva1986/CFWARP-OPENWRT"
 RELEASE_TAG="v4.2.0"
 RELEASE_URL="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"
 SCOUT_VERSION="0.16.0-r5"
@@ -17,7 +17,7 @@ PING_TARGET="${WARP_TEST_PING_TARGET:-8.8.8.8}"
 REGIONS="${WARP_TEST_REGIONS:-FI:HEL SE:ARN SE:GOT EE:TLL LV:RIX LT:VNO PL:WAW PL:WRO DE:FRA DE:TXL DE:MUC DE:DUS DE:HAM NL:AMS DK:CPH NO:OSL CZ:PRG AT:VIE RO:OTP BG:SOF TR:IST FR:CDG GB:LHR}"
 
 die() {
-	printf 'Ошибка: %s\n' "$*" >&2
+	printf '错误：%s\n' "$*" >&2
 	exit 1
 }
 
@@ -27,11 +27,11 @@ download() {
 	if command -v curl >/dev/null 2>&1; then
 		curl -fL --connect-timeout 15 --max-time 300 "$url" -o "$destination"
 	elif command -v wget >/dev/null 2>&1; then
-		wget -O "$destination" "$url"
+		wget -T 30 -O "$destination" "$url"
 	elif command -v uclient-fetch >/dev/null 2>&1; then
-		uclient-fetch -O "$destination" "$url"
+		uclient-fetch -T 30 -O "$destination" "$url"
 	else
-		die 'не найден curl, wget или uclient-fetch'
+		die '未找到 curl、wget 或 uclient-fetch'
 	fi
 }
 
@@ -67,9 +67,9 @@ cleanup() {
 		esac
 	fi
 	if [ "$was_up" = true ]; then
-		printf '\nВосстановление исходного WARP...\n' >&2
+		printf '\n正在恢复原 WARP...\n' >&2
 		if ! /usr/libexec/warp-manager reconnect >&2; then
-			printf '%s\n' 'Не удалось автоматически восстановить WARP. Выполните /usr/libexec/warp-manager reconnect' >&2
+			printf '%s\n' '未能自动恢复 WARP。请执行 /usr/libexec/warp-manager reconnect' >&2
 		fi
 	fi
 }
@@ -77,86 +77,84 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 
-[ "$(id -u)" -eq 0 ] || die 'запустите скрипт от root'
-[ -r "$ACCOUNT_FILE" ] || die "не найден зарегистрированный аккаунт $ACCOUNT_FILE"
-[ -x /usr/libexec/warp-manager ] || die 'не найден /usr/libexec/warp-manager'
-command -v apk >/dev/null 2>&1 || die 'не найден apk'
-command -v sha256sum >/dev/null 2>&1 || die 'не найден sha256sum'
-command -v ubus >/dev/null 2>&1 || die 'не найден ubus'
-command -v jsonfilter >/dev/null 2>&1 || die 'не найден jsonfilter'
-valid_uint_range "$SAMPLE" 1 64 || die 'WARP_TEST_SAMPLE должен быть числом от 1 до 64'
-valid_uint_range "$JOBS" 1 4 || die 'WARP_TEST_JOBS должен быть числом от 1 до 4'
-valid_uint_range "$PING_COUNT" 3 30 || die 'WARP_TEST_PING_COUNT должен быть числом от 3 до 30'
+[ "$(id -u)" -eq 0 ] || die '请以 root 身份运行脚本'
+[ -r "$ACCOUNT_FILE" ] || die "未找到已注册的账号 $ACCOUNT_FILE"
+[ -x /usr/libexec/warp-manager ] || die '未找到 /usr/libexec/warp-manager'
+command -v apk >/dev/null 2>&1 || die '未找到 apk'
+command -v sha256sum >/dev/null 2>&1 || die '未找到 sha256sum'
+command -v ubus >/dev/null 2>&1 || die '未找到 ubus'
+command -v jsonfilter >/dev/null 2>&1 || die '未找到 jsonfilter'
+valid_uint_range "$SAMPLE" 1 64 || die 'WARP_TEST_SAMPLE 必须是 1 到 64 之间的数字'
+valid_uint_range "$JOBS" 1 4 || die 'WARP_TEST_JOBS 必须是 1 到 4 之间的数字'
+valid_uint_range "$PING_COUNT" 3 30 || die 'WARP_TEST_PING_COUNT 必须是 3 到 30 之间的数字'
 
 if [ -z "$WAN_DEVICE" ]; then
 	wan_status=$(ubus call "network.interface.$WAN_INTERFACE" status 2>/dev/null) ||
-		die "логический интерфейс $WAN_INTERFACE недоступен; задайте WARP_TEST_INTERFACE или WARP_TEST_DEVICE"
+		die "逻辑接口 $WAN_INTERFACE 不可用；请设置 WARP_TEST_INTERFACE 或 WARP_TEST_DEVICE"
 	WAN_DEVICE=$(printf '%s\n' "$wan_status" | jsonfilter -e '@.l3_device' 2>/dev/null || true)
 fi
-[ -n "$WAN_DEVICE" ] || die 'не удалось определить L3-устройство WAN'
-[ -e "/sys/class/net/$WAN_DEVICE" ] || die "сетевого устройства $WAN_DEVICE не существует"
+[ -n "$WAN_DEVICE" ] || die '无法确定 WAN 的 L3 设备'
+[ -e "/sys/class/net/$WAN_DEVICE" ] || die "网络设备 $WAN_DEVICE 不存在"
 
 countries=
 nodes=
 for pair in $REGIONS; do
 	country=${pair%%:*}
 	node=${pair#*:}
-	printf '%s' "$country" | grep -Eq '^[A-Za-z]{2}$' || die "некорректная страна в $pair"
-	printf '%s' "$node" | grep -Eq '^[A-Za-z]{3}$' || die "некорректный узел в $pair"
+	printf '%s' "$country" | grep -Eq '^[A-Za-z]{2}$' || die "条目 $pair 中的国家/地区代码无效"
+	printf '%s' "$node" | grep -Eq '^[A-Za-z]{3}$' || die "条目 $pair 中的节点代码无效"
 	country=$(printf '%s' "$country" | tr '[:lower:]' '[:upper:]')
 	node=$(printf '%s' "$node" | tr '[:lower:]' '[:upper:]')
 	countries=$(append_csv "$countries" "$country")
 	nodes=$(append_csv "$nodes" "$node")
 done
-[ -n "$countries" ] && [ -n "$nodes" ] || die 'список WARP_TEST_REGIONS пуст'
+[ -n "$countries" ] && [ -n "$nodes" ] || die 'WARP_TEST_REGIONS 列表为空'
 
 architecture=$(sed -n 's/^DISTRIB_ARCH=//p' /etc/openwrt_release 2>/dev/null | sed -n '1p' | tr -d "'\"")
 if [ -z "$architecture" ]; then
 	architecture=$(apk --print-arch 2>/dev/null | sed -n '1p')
 fi
 case "$architecture" in
-	aarch64)
-	scout_sha='cb1935ca22b88bd16f3ac543edd4ba18478a41de6209bdfa08d6a8224926118e'
-	;;
-	aarch64_cortex-a53)
-	scout_sha='69514c915115d763f7bba445ddbf9e8f3ece992757383fae7474a4725cc30981'
-	;;
-	*) die "архитектура $architecture не поддерживается" ;;
+	aarch64|aarch64_cortex-a53) ;;
+	*) die "架构 $architecture 不支持" ;;
 esac
 
-temp_dir=$(mktemp -d /tmp/warp-region-test-bin.XXXXXX) || die 'не удалось создать временный каталог'
+temp_dir=$(mktemp -d /tmp/warp-region-test-bin.XXXXXX) || die '无法创建临时目录'
 package="warp-warpscout-$SCOUT_VERSION-$architecture.apk"
+download "$RELEASE_URL/SHA256SUMS" "$temp_dir/SHA256SUMS"
+scout_sha=$(awk -v name="$package" '$2 == name { print $1; exit }' "$temp_dir/SHA256SUMS")
+printf '%s\n' "$scout_sha" | grep -Eq '^[0-9a-f]{64}$' || die '发布清单缺少有效的扫描器 SHA-256'
 download "$RELEASE_URL/$package" "$temp_dir/$package"
 actual_sha=$(sha256sum "$temp_dir/$package" | awk '{ print $1 }')
-[ "$actual_sha" = "$scout_sha" ] || die 'не совпала SHA-256 временного сканера'
-mkdir "$temp_dir/root" || die 'не удалось создать каталог распаковки сканера'
+[ "$actual_sha" = "$scout_sha" ] || die '临时扫描器的 SHA-256 校验不匹配'
+mkdir "$temp_dir/root" || die '无法创建扫描器解压目录'
 apk --allow-untrusted extract --destination "$temp_dir/root" "$temp_dir/$package" >/dev/null
 scout="$temp_dir/root/usr/libexec/warp-warpscout"
-[ -x "$scout" ] || die 'в APK не найден исполняемый файл WARPSCOUT'
+[ -x "$scout" ] || die 'APK 中未找到可执行的 WARPSCOUT'
 
 port=$(sed -n 's/^[[:space:]]*Endpoint[[:space:]]*=[[:space:]]*[0-9.]*:\([0-9][0-9]*\)[[:space:]]*$/\1/p' /etc/warp/awg.conf 2>/dev/null | sed -n '1p')
 [ -n "$port" ] || port=2408
-valid_uint_range "$port" 1 65535 || die "некорректный UDP-порт $port"
+valid_uint_range "$port" 1 65535 || die "UDP 端口 $port 无效"
 sni=$(uci -q get warp.main.sni 2>/dev/null || true)
 [ -n "$sni" ] || sni=ozon.ru
 
 result_dir="/tmp/warp-region-test.$(date +%s)"
-mkdir "$result_dir" || die 'не удалось создать каталог результатов'
+mkdir "$result_dir" || die '无法创建结果目录'
 chmod 700 "$result_dir"
 report="$result_dir/report.txt"
 
 status=$(/usr/libexec/warp-manager status 2>/dev/null || true)
 case "$status" in *'"up":true'*) was_up=true ;; esac
 
-printf '%s\n' 'Проверка не меняет UCI и сохранённый endpoint.'
-printf 'На время теста WARP будет остановлен и затем восстановлен: %s\n' "$was_up"
-printf 'Прямой интерфейс: %s (%s)\n' "$WAN_INTERFACE" "$WAN_DEVICE"
-printf 'Комбинации: %s\n' "$REGIONS"
-printf 'Выборка: %s адресов на подсеть, workers=%s, UDP-порт=%s\n' "$SAMPLE" "$JOBS" "$port"
-printf 'Результаты: %s\n\n' "$result_dir"
+printf '%s\n' '检查不会修改 UCI 和已保存的端点。'
+printf '测试期间 WARP 将被停止并在结束后恢复：%s\n' "$was_up"
+printf '直连接口：%s（%s）\n' "$WAN_INTERFACE" "$WAN_DEVICE"
+printf '组合：%s\n' "$REGIONS"
+printf '采样：每个子网 %s 个地址，workers=%s，UDP 端口=%s\n' "$SAMPLE" "$JOBS" "$port"
+printf '结果：%s\n\n' "$result_dir"
 
 if command -v curl >/dev/null 2>&1; then
-	printf '%s\n' '=== Прямой выход WAN до теста ==='
+	printf '%s\n' '=== 测试前 WAN 直连出口 ==='
 	curl -4 --interface "$WAN_DEVICE" -sS --connect-timeout 10 --max-time 20 \
 		https://1.1.1.1/cdn-cgi/trace 2>/dev/null |
 		grep -E '^(ip|colo|loc|warp)=' || true
@@ -164,13 +162,13 @@ if command -v curl >/dev/null 2>&1; then
 fi
 
 if [ "$was_up" = true ]; then
-	printf '%s\n' 'Остановка текущего WARP на время проверки...'
+	printf '%s\n' '测试期间正在停止当前 WARP...'
 	/etc/init.d/warp-watchdog stop >/dev/null 2>&1 || true
 	/etc/init.d/warp stop >/dev/null 2>&1 || true
 fi
 
-printf '%s\n' '=== Поиск иностранных узлов напрямую через WAN ==='
-printf '%s\n' 'Иностранный NODE сам по себе недостаточен: смотрите столбец SEEN AS.'
+printf '%s\n' '=== 直接通过 WAN 搜索境外节点 ==='
+printf '%s\n' '境外的 NODE 本身并不足够：请查看 SEEN AS 列。'
 
 if GOMEMLIMIT=64MiB GOMAXPROCS=1 NO_COLOR=1 "$scout" scan --plain \
 	--account "$ACCOUNT_FILE" \
@@ -186,7 +184,7 @@ if GOMEMLIMIT=64MiB GOMAXPROCS=1 NO_COLOR=1 "$scout" scan --plain \
 	--country "$countries" \
 	--node "$nodes" \
 	--output "$report"; then
-	printf '\n%s\n' '=== Краткий итог ==='
+	printf '\n%s\n' '=== 简要汇总 ==='
 	sed -n '1p' "$report"
 	awk '
 		/^# [0-9]+ torn down/ { exit }
@@ -199,17 +197,17 @@ if GOMEMLIMIT=64MiB GOMAXPROCS=1 NO_COLOR=1 "$scout" scan --plain \
 			printf "\n"
 		}
 	' "$report"
-	printf 'Полный отчёт: %s\n' "$report"
+	printf '完整报告：%s\n' "$report"
 	working=$(sed -n 's/^# WARP endpoints: \([0-9][0-9]*\) working.*/\1/p' "$report")
 	case "$working" in ''|*[!0-9]*) working=0 ;; esac
 	if [ "$working" -gt 0 ]; then
-		printf '%s\n' 'Код SEEN AS, отличный от RU, означает найденный стабильный прямой зарубежный выход.'
+		printf '%s\n' 'SEEN AS 代码不是 RU 表示找到了稳定的境外直连出口。'
 	else
-		printf '%s\n' 'Стабильных иностранных endpoints нет; строки torn down рабочими не считаются.'
+		printf '%s\n' '没有稳定的境外端点；torn down 行不算有效。'
 		exit 3
 	fi
 else
-	printf '\n%s\n' 'Подходящих иностранных узлов в этой выборке не найдено.'
-	printf '%s\n' 'Для более глубокой проверки повторите с WARP_TEST_SAMPLE=24.'
+	printf '\n%s\n' '本次采样未找到合适的境外节点。'
+	printf '%s\n' '可使用 WARP_TEST_SAMPLE=24 进行更深入的检查。'
 	exit 2
 fi

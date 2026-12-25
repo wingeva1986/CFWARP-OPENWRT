@@ -14,6 +14,7 @@ MAX_FAILURES="${WARP_WATCHDOG_FAILURES:-5}"
 RECOVERY_PAUSE="${WARP_WATCHDOG_RECOVERY_PAUSE:-120}"
 LAST_RECOVERY="$STATE_DIR/last_recovery"
 LAST_OPTIMIZATION="$STATE_DIR/last_optimization"
+LAST_OPTIMIZATION_EPOCH="$STATE_DIR/last_optimization.epoch"
 LATENCY_FILE="${WARP_LATENCY_FILE:-/tmp/warp-latency}"
 LATENCY_SAMPLES="${WARP_WATCHDOG_LATENCY_SAMPLES:-3}"
 LATENCY_FAILURES="${WARP_WATCHDOG_LATENCY_FAILURES:-3}"
@@ -23,6 +24,11 @@ failures=0
 latency_failures=0
 last_optimization=0
 last_rx=0
+# 重启后恢复上次优化时间，避免冷却期被重置而反复触发扫描。
+if [ -r "$LAST_OPTIMIZATION_EPOCH" ]; then
+	read -r last_optimization <"$LAST_OPTIMIZATION_EPOCH" || last_optimization=0
+fi
+case "$last_optimization" in ''|*[!0-9]*) last_optimization=0 ;; esac
 
 log() {
 	logger -t warp-watchdog -- "$1"
@@ -70,7 +76,17 @@ while sleep "$INTERVAL"; do
 		rm -f -- "$LATENCY_FILE"
 		continue
 	}
-	[ ! -d "$LOCK_DIR" ] || continue
+	# 如果 manager 因异常退出（例如被 SIGKILL）遗留了锁目录，检查 pid 是否仍存活；
+	# 过期锁会被清理，避免看门狗永久跳过健康检查。
+	if [ -d "$LOCK_DIR" ]; then
+		lock_pid=$(sed -n '1p' "$LOCK_DIR/pid" 2>/dev/null || true)
+		case "$lock_pid" in
+			''|*[!0-9]*) continue ;;
+		esac
+		kill -0 "$lock_pid" 2>/dev/null && continue
+		rm -f -- "$LOCK_DIR/pid" 2>/dev/null || continue
+		rmdir -- "$LOCK_DIR" 2>/dev/null || continue
+	fi
 
 	iface=$($UCI_BIN -q get warp.main.actual_interface 2>/dev/null || true)
 	backend=$($UCI_BIN -q get warp.main.actual_backend 2>/dev/null || true)
@@ -135,11 +151,13 @@ while sleep "$INTERVAL"; do
 			elapsed=$((now - last_optimization))
 			if [ "$now" -gt 0 ] && [ "$elapsed" -ge "$latency_cooldown" ]; then
 				last_optimization=$now
+				printf '%s\n' "$now" >"$LAST_OPTIMIZATION_EPOCH" 2>/dev/null || true
+				chmod 600 "$LAST_OPTIMIZATION_EPOCH" 2>/dev/null || true
 				stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date +%s)
 				printf '%s latency_ms=%s threshold_ms=%s endpoint_search=started\n' \
 					"$stamp" "$latency_ms" "$latency_threshold" >"$LAST_OPTIMIZATION" 2>/dev/null || true
 				chmod 600 "$LAST_OPTIMIZATION" 2>/dev/null || true
-				log "Latency stayed at ${latency_ms}ms above ${latency_threshold}ms for $latency_failures checks; comparing verified endpoints"
+				log "延迟连续 ${latency_failures} 次检查高于阈值（${latency_ms}ms > ${latency_threshold}ms），正在比较已验证端点"
 				result=$($MANAGER optimize "$latency_ms" 2>&1 || true)
 				log "$result"
 				printf '%s latency_ms=%s threshold_ms=%s result=%s\n' \
@@ -162,7 +180,7 @@ while sleep "$INTERVAL"; do
 	printf '%s failures=%s mem_available_kb=%s load=%s\n' \
 		"$stamp" "$failures" "$mem_available" "$load_average" >"$LAST_RECOVERY" 2>/dev/null || true
 	chmod 600 "$LAST_RECOVERY" 2>/dev/null || true
-	log "AWG data plane failed $failures checks; restarting the current endpoint (MemAvailable=${mem_available}kB load=${load_average})"
+	log "AWG 数据平面连续 $failures 次检查失败；正在重启当前端点（MemAvailable=${mem_available}kB load=${load_average}）"
 	result=$($MANAGER recover 2>&1 || true)
 	log "$result"
 	failures=0
