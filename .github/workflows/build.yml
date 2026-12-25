@@ -64,18 +64,29 @@ jobs:
         run: |
           set -euo pipefail
           base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${{ matrix.target }}"
-          index="$(curl -fsSL "$base/")"
-          sdk_name="$(printf '%s' "$index" | grep -oE 'openwrt-sdk-[^" ]+Linux-x86_64\.tar\.zst' | head -n1)"
-          test -n "$sdk_name"
-          curl -fsSL "$base/sha256sums" -o /tmp/sdk-sha256sums
-          expected="$(awk -v name="$sdk_name" '$2 == name || $2 == "./" name {print $1; exit}' /tmp/sdk-sha256sums)"
-          test "${#expected}" -eq 64
-          curl -fL --retry 3 "$base/$sdk_name" -o /tmp/openwrt-sdk.tar.zst
-          printf '%s  %s\n' "$expected" /tmp/openwrt-sdk.tar.zst | sha256sum -c -
-          mkdir "$RUNNER_TEMP/sdk"
+          # Pin the official release SDK instead of scraping directory HTML.
+          # This removes fragile filename/checksum parsing from the build.
+          sdk_name="openwrt-sdk-25.12.6-qualcommax-ipq60xx_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+          expected="e33bada20e959ab95af6dbe01e79176b3716fba74da4ab73a42a8ad10e90718a"
+
+          echo "Downloading official SDK: $sdk_name"
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 30 \
+            "$base/$sdk_name" -o /tmp/openwrt-sdk.tar.zst
+          echo "$expected  /tmp/openwrt-sdk.tar.zst" | sha256sum --check --status || {
+            echo "::error::OpenWrt SDK SHA256 verification failed"
+            sha256sum /tmp/openwrt-sdk.tar.zst
+            exit 1
+          }
+
+          mkdir -p "$RUNNER_TEMP/sdk"
+          tar --zstd -tf /tmp/openwrt-sdk.tar.zst >/dev/null
           tar --zstd -xf /tmp/openwrt-sdk.tar.zst -C "$RUNNER_TEMP/sdk"
-          sdk_dir="$(find "$RUNNER_TEMP/sdk" -mindepth 1 -maxdepth 1 -type d | head -n1)"
-          test -n "$sdk_dir"
+          sdk_dir="$(find "$RUNNER_TEMP/sdk" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          if [[ -z "$sdk_dir" ]]; then
+            echo "::error::SDK archive extracted without a top-level directory"
+            exit 1
+          fi
+          echo "Extracted SDK directory: $sdk_dir"
           echo "sdk_dir=$sdk_dir" >> "$GITHUB_OUTPUT"
       - name: Prepare feeds and local packages
         env:
