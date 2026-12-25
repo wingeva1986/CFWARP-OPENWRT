@@ -43,12 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: qualcommax/ipq807x
-            sdk_target: qualcommax-ipq807x
-            release_arch: aarch64_cortex-a53
-          - target: armsr/armv8
-            sdk_target: armsr-armv8
-            release_arch: aarch64
+          - target: qualcommax/ipq60xx
+            release_arch: ipq60xx
     env:
       OPENWRT_VERSION: 25.12.6
     steps:
@@ -156,10 +152,8 @@ jobs:
           mkdir -p release-assets
           cp artifacts/openwrt-packages-aarch64/luci-app-warp-4.2.0-r3.apk release-assets/
           cp artifacts/openwrt-packages-aarch64/luci-i18n-warp-zh-cn-4.2.0.apk release-assets/
-          for arch in aarch64 aarch64_cortex-a53; do
-            cp "artifacts/openwrt-packages-${arch}/warp-awg-3.1.20260828-r3-${arch}.apk" release-assets/
-            cp "artifacts/openwrt-packages-${arch}/warp-warpscout-0.16.0-r5-${arch}.apk" release-assets/
-          done
+          cp artifacts/openwrt-packages-ipq60xx/warp-awg-3.1.20260828-r3-ipq60xx.apk release-assets/
+          cp artifacts/openwrt-packages-ipq60xx/warp-warpscout-0.16.0-r5-ipq60xx.apk release-assets/
           (cd release-assets && sha256sum *.apk > SHA256SUMS)
           version="${GITHUB_REF_NAME#v}"
           grep -Fq "PKG_VERSION:=${version}" Makefile
