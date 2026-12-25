@@ -150,8 +150,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          cp artifacts/openwrt-packages-aarch64/luci-app-warp-4.2.0-r3.apk release-assets/
-          cp artifacts/openwrt-packages-aarch64/luci-i18n-warp-zh-cn-4.2.0.apk release-assets/
+          cp artifacts/openwrt-packages-ipq60xx/luci-app-warp-4.2.0-r3.apk release-assets/
+          cp artifacts/openwrt-packages-ipq60xx/luci-i18n-warp-zh-cn-4.2.0.apk release-assets/
           cp artifacts/openwrt-packages-ipq60xx/warp-awg-3.1.20260828-r3-ipq60xx.apk release-assets/
           cp artifacts/openwrt-packages-ipq60xx/warp-warpscout-0.16.0-r5-ipq60xx.apk release-assets/
           (cd release-assets && sha256sum *.apk > SHA256SUMS)
