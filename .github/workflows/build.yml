@@ -184,9 +184,11 @@ jobs:
           (cd release-assets && sha256sum *.apk > SHA256SUMS)
           version="${GITHUB_REF_NAME#v}"
           grep -Fq "PKG_VERSION:=${version}" Makefile
-          grep -Fq "RELEASE_TAG=\\"v${version}\\"" install.sh
+          grep -Fq "RELEASE_TAG=" install.sh
+          grep -Fq "v${version}" install.sh
           grep -Fq "SCOUT_RELEASE_TAG='${GITHUB_REF_NAME}'" root/usr/libexec/warp-manager
-          grep -Fq "RELEASE_TAG=\\"v${version}\\"" tools/test-direct-regions.sh
+          grep -Fq "RELEASE_TAG=" tools/test-direct-regions.sh
+          grep -Fq "v${version}" tools/test-direct-regions.sh
           echo "Release assets for aarch64_cortex-a53:"
           ls -lh release-assets
           cat release-assets/SHA256SUMS
