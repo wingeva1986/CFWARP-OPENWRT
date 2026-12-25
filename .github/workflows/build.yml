@@ -44,7 +44,7 @@ jobs:
       matrix:
         include:
           - target: qualcommax/ipq60xx
-            release_arch: ipq60xx
+            release_arch: aarch64_cortex-a53
     env:
       OPENWRT_VERSION: 25.12.6
     steps:
@@ -64,8 +64,6 @@ jobs:
         run: |
           set -euo pipefail
           base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${{ matrix.target }}"
-          # Pin the official release SDK instead of scraping directory HTML.
-          # This removes fragile filename/checksum parsing from the build.
           sdk_name="openwrt-sdk-25.12.6-qualcommax-ipq60xx_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
           expected="e33bada20e959ab95af6dbe01e79176b3716fba74da4ab73a42a8ad10e90718a"
 
@@ -101,7 +99,7 @@ jobs:
             "$GITHUB_WORKSPACE/" package/luci-app-warp/
           cp -a "$GITHUB_WORKSPACE/warp-awg/." package/warp-awg/
           cp -a "$GITHUB_WORKSPACE/warp-warpscout/." package/warp-warpscout/
-          printf '%s\n' \
+          printf '%s\\n' \
             'CONFIG_PACKAGE_luci-app-warp=m' \
             'CONFIG_PACKAGE_warp-awg=m' \
             'CONFIG_PACKAGE_warp-warpscout=m' \
@@ -116,30 +114,47 @@ jobs:
           make package/warp-awg/compile -j"$(nproc)" V=s
           make package/warp-warpscout/compile -j"$(nproc)" V=s
           make package/luci-app-warp/compile -j"$(nproc)" V=s
-      - name: Assemble and checksum packages
+      - name: Assemble aarch64_cortex-a53 assets and checksums
         env:
           SDK_DIR: ${{ steps.sdk.outputs.sdk_dir }}
-          RELEASE_ARCH: ${{ matrix.release_arch }}
+        shell: bash
         run: |
           set -euo pipefail
+          package_dir="$SDK_DIR/bin/packages/aarch64_cortex-a53"
+          test -d "$package_dir" || {
+            echo "::error::Expected SDK package directory missing: $package_dir"
+            exit 1
+          }
           mkdir -p dist
+
           find_one() {
             local pattern="$1"
-            local result
-            result="$(find "$SDK_DIR/bin/packages" -type f -name "$pattern" -print -quit)"
-            test -n "$result" || { echo "Missing package: $pattern" >&2; exit 1; }
-            printf '%s' "$result"
+            local -a matches=()
+            mapfile -t matches < <(find "$package_dir" -type f -name "$pattern" -print | sort)
+            if [[ "${#matches[@]}" -ne 1 ]]; then
+              echo "::error::Expected exactly one '$pattern' under $package_dir; found ${#matches[@]}" >&2
+              printf '%s\\n' "${matches[@]}" >&2
+              exit 1
+            fi
+            printf '%s' "${matches[0]}"
           }
-          cp "$(find_one 'luci-app-warp_*.apk')" dist/luci-app-warp-4.2.0-r3.apk
-          cp "$(find_one 'luci-i18n-warp-zh-cn_*.apk')" dist/luci-i18n-warp-zh-cn-4.2.0.apk
-          cp "$(find_one 'warp-awg_*.apk')" "dist/warp-awg-3.1.20260828-r3-${RELEASE_ARCH}.apk"
-          cp "$(find_one 'warp-warpscout_*.apk')" "dist/warp-warpscout-0.16.0-r5-${RELEASE_ARCH}.apk"
+
+          cp "$(find_one 'luci-app-warp-*.apk')" dist/luci-app-warp-4.2.0-r3.apk
+          # LuCI translation packages are generated with a feed revision version;
+          # keep the stable asset name without pretending that version is 4.2.0.
+          cp "$(find_one 'luci-i18n-warp-zh-cn-*.apk')" dist/luci-i18n-warp-zh-cn.apk
+          cp "$(find_one 'warp-awg-*.apk')" dist/warp-awg-3.1.20260828-r3-aarch64_cortex-a53.apk
+          cp "$(find_one 'warp-warpscout-*.apk')" dist/warp-warpscout-0.16.0-r5-aarch64_cortex-a53.apk
+
+          test "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 4
           (cd dist && sha256sum *.apk > SHA256SUMS)
+          echo "Final aarch64_cortex-a53 deliverables:"
           ls -lh dist
-      - name: Upload build artifact
+          cat dist/SHA256SUMS
+      - name: Upload aarch64_cortex-a53 build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: openwrt-packages-${{ matrix.release_arch }}
+          name: openwrt-packages-aarch64_cortex-a53
           path: dist/*
           if-no-files-found: error
           retention-days: 14
@@ -152,25 +167,29 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download all architecture artifacts
+      - name: Download aarch64_cortex-a53 artifact
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
-      - name: Assemble release assets
+          name: openwrt-packages-aarch64_cortex-a53
+          path: release-assets
+      - name: Validate release assets
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p release-assets
-          cp artifacts/openwrt-packages-ipq60xx/luci-app-warp-4.2.0-r3.apk release-assets/
-          cp artifacts/openwrt-packages-ipq60xx/luci-i18n-warp-zh-cn-4.2.0.apk release-assets/
-          cp artifacts/openwrt-packages-ipq60xx/warp-awg-3.1.20260828-r3-ipq60xx.apk release-assets/
-          cp artifacts/openwrt-packages-ipq60xx/warp-warpscout-0.16.0-r5-ipq60xx.apk release-assets/
+          test -f release-assets/luci-app-warp-4.2.0-r3.apk
+          test -f release-assets/luci-i18n-warp-zh-cn.apk
+          test -f release-assets/warp-awg-3.1.20260828-r3-aarch64_cortex-a53.apk
+          test -f release-assets/warp-warpscout-0.16.0-r5-aarch64_cortex-a53.apk
+          test "$(find release-assets -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 4
           (cd release-assets && sha256sum *.apk > SHA256SUMS)
           version="${GITHUB_REF_NAME#v}"
           grep -Fq "PKG_VERSION:=${version}" Makefile
-          grep -Fq "RELEASE_TAG=\"v${version}\"" install.sh
-          grep -Fq "SCOUT_RELEASE_TAG='v${version}'" root/usr/libexec/warp-manager
-          grep -Fq "RELEASE_TAG=\"v${version}\"" tools/test-direct-regions.sh
+          grep -Fq "RELEASE_TAG=\\"v${version}\\"" install.sh
+          grep -Fq "SCOUT_RELEASE_TAG='${GITHUB_REF_NAME}'" root/usr/libexec/warp-manager
+          grep -Fq "RELEASE_TAG=\\"v${version}\\"" tools/test-direct-regions.sh
+          echo "Release assets for aarch64_cortex-a53:"
+          ls -lh release-assets
+          cat release-assets/SHA256SUMS
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
