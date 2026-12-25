@@ -99,7 +99,7 @@ jobs:
             "$GITHUB_WORKSPACE/" package/luci-app-warp/
           cp -a "$GITHUB_WORKSPACE/warp-awg/." package/warp-awg/
           cp -a "$GITHUB_WORKSPACE/warp-warpscout/." package/warp-warpscout/
-          printf '%s\\n' \
+          printf '%s\n' \
             'CONFIG_PACKAGE_luci-app-warp=m' \
             'CONFIG_PACKAGE_warp-awg=m' \
             'CONFIG_PACKAGE_warp-warpscout=m' \
@@ -133,7 +133,7 @@ jobs:
             mapfile -t matches < <(find "$package_dir" -type f -name "$pattern" -print | sort)
             if [[ "${#matches[@]}" -ne 1 ]]; then
               echo "::error::Expected exactly one '$pattern' under $package_dir; found ${#matches[@]}" >&2
-              printf '%s\\n' "${matches[@]}" >&2
+              printf '%s\n' "${matches[@]}" >&2
               exit 1
             fi
             printf '%s' "${matches[0]}"
