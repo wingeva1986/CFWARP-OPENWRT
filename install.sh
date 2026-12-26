@@ -3,7 +3,7 @@
 set -eu
 umask 077
 
-REPOSITORY="BAzeRlok/CFWARP-OPENWRT"
+REPOSITORY="wingeva1986/CFWARP-OPENWRT"
 RELEASE_TAG="v4.2.0"
 RELEASE_URL="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"
 LUCI_PACKAGE="luci-app-warp-4.2.0-r3.apk"
