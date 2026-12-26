@@ -167,6 +167,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The release job validates package versions against the tagged source.
+      # Build artifacts contain APKs only, so check out the exact tag first.
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
       - name: Download aarch64_cortex-a53 artifact
         uses: actions/download-artifact@v4
         with:
