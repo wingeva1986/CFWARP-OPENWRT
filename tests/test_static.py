@@ -363,7 +363,7 @@ PersistentKeepalive = 25
         self.assertIn('NODES="${WARP_NODES-hkg,nrt,sin}"', installer)
         self.assertIn("NODES='hkg,nrt,sin'", installer)
         config = (ROOT / "root/etc/config/warp").read_text(encoding="utf-8")
-        self.assertIn("option nodes 'hkg,nrt,sin'", config)
+        self.assertIn("option nodes 'HKG,NRT,SIN,LAX,SJC'", config)
 
     def test_latency_watchdog_defaults(self):
         config = (ROOT / "root/etc/config/warp").read_text(encoding="utf-8")
