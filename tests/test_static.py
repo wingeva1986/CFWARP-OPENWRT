@@ -359,7 +359,7 @@ PersistentKeepalive = 25
         self.assertIn("OPENWRT_ARCH", installer)
         self.assertIn('RELEASE_TAG="v4.2.0"', installer)
         self.assertIn('uci set warp.main.sni="$MASKING_SNI"', installer)
-        self.assertIn('I18N_PACKAGE="luci-i18n-warp-zh-cn-4.2.0.apk"', installer)
+        self.assertIn('I18N_PACKAGE="luci-i18n-warp-zh-cn.apk"', installer)
         self.assertIn('NODES="${WARP_NODES-hkg,nrt,sin}"', installer)
         self.assertIn("NODES='hkg,nrt,sin'", installer)
         config = (ROOT / "root/etc/config/warp").read_text(encoding="utf-8")
