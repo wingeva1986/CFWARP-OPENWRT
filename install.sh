@@ -7,8 +7,8 @@ REPOSITORY="wingeva1986/CFWARP-OPENWRT"
 RELEASE_TAG="v4.2.0"
 RELEASE_URL="https://github.com/$REPOSITORY/releases/download/$RELEASE_TAG"
 LUCI_PACKAGE="luci-app-warp-4.2.0-r3.apk"
-# 安装简体中文语言包；如果发布资产中缺少中文包，仍会安装核心功能。
-I18N_PACKAGE="luci-i18n-warp-zh-cn-4.2.0.apk"
+# 安装简体中文语言包；文件名与 Release 资产及 SHA256SUMS 保持一致。
+I18N_PACKAGE="luci-i18n-warp-zh-cn.apk"
 SNI_SET="${WARP_SNI+x}"
 NODE_COUNTRIES_SET="${WARP_NODE_COUNTRIES+x}"
 NODES_SET="${WARP_NODES+x}"
