@@ -68,7 +68,41 @@ measure_latency() {
 		'
 }
 
-while sleep "$INTERVAL"; do
+
+# 使用 POSIX TZ 固定为北京时间（UTC+8），不依赖路由器系统时区。
+beijing_seconds_of_day() {
+	value=$(TZ='UTC-8' date '+%H %M %S' 2>/dev/null) || return 1
+	set -- $value
+	[ "$#" -eq 3 ] || return 1
+	case "$1$2$3" in *[!0-9]*) return 1 ;; esac
+	[ "$1" -le 23 ] && [ "$2" -le 59 ] && [ "$3" -le 59 ] || return 1
+	printf '%s\n' "$((10#$1 * 3600 + 10#$2 * 60 + 10#$3))"
+}
+
+is_beijing_night() {
+	seconds=$(beijing_seconds_of_day) || return 1
+	[ "$seconds" -lt 21600 ]
+}
+
+watchdog_sleep_interval() {
+	seconds=$(beijing_seconds_of_day) || {
+		printf '%s\n' "$INTERVAL"
+		return
+	}
+	if [ "$seconds" -lt 21600 ]; then
+		remaining=$((21600 - seconds))
+		[ "$remaining" -lt 300 ] && printf '%s\n' "$remaining" || printf '300\n'
+	else
+		printf '%s\n' "$INTERVAL"
+	fi
+}
+
+while :; do
+	sleep "$(watchdog_sleep_interval)"
+	night_mode=0
+	if is_beijing_night; then
+		night_mode=1
+	fi
 	[ ! -e "$DISABLED_FILE" ] || {
 		failures=0
 		latency_failures=0
@@ -103,6 +137,11 @@ while sleep "$INTERVAL"; do
 		continue
 	}
 	latency_settings
+	# 夜间只暂停延迟触发的节点优选；基础连通性检查与故障恢复照常执行。
+	if [ "$night_mode" -eq 1 ]; then
+		latency_enabled=0
+		latency_failures=0
+	fi
 	handshake_ok=0
 	rx_before=0
 	now=0
