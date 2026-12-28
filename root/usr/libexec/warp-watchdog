@@ -34,12 +34,6 @@ log() {
 	logger -t warp-watchdog -- "$1"
 }
 
-# 使用 POSIX TZ 偏移，避免依赖路由器系统时区或额外 zoneinfo 文件。
-# POSIX TZ 中 UTC-8 表示 UTC+8，即北京时间。
-beijing_timestamp() {
-	TZ='UTC-8' date '+%Y-%m-%dT%H:%M:%S+08:00' 2>/dev/null || date +%s
-}
-
 valid_uint_range() {
 	value=$1
 	minimum=$2
@@ -159,7 +153,7 @@ while sleep "$INTERVAL"; do
 				last_optimization=$now
 				printf '%s\n' "$now" >"$LAST_OPTIMIZATION_EPOCH" 2>/dev/null || true
 				chmod 600 "$LAST_OPTIMIZATION_EPOCH" 2>/dev/null || true
-				stamp=$(beijing_timestamp)
+				stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date +%s)
 				printf '%s latency_ms=%s threshold_ms=%s endpoint_search=started\n' \
 					"$stamp" "$latency_ms" "$latency_threshold" >"$LAST_OPTIMIZATION" 2>/dev/null || true
 				chmod 600 "$LAST_OPTIMIZATION" 2>/dev/null || true
@@ -182,7 +176,7 @@ while sleep "$INTERVAL"; do
 	[ "$failures" -ge "$MAX_FAILURES" ] || continue
 	mem_available=$(awk '/^MemAvailable:/ { print $2; exit }' /proc/meminfo 2>/dev/null || printf 'unknown')
 	load_average=$(sed -n '1{s/ .*//;p}' /proc/loadavg 2>/dev/null || printf 'unknown')
-	stamp=$(beijing_timestamp)
+	stamp=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date +%s)
 	printf '%s failures=%s mem_available_kb=%s load=%s\n' \
 		"$stamp" "$failures" "$mem_available" "$load_average" >"$LAST_RECOVERY" 2>/dev/null || true
 	chmod 600 "$LAST_RECOVERY" 2>/dev/null || true
