@@ -69,38 +69,48 @@ measure_latency() {
 }
 
 
-# 使用 POSIX TZ 固定为北京时间（UTC+8），不依赖路由器系统时区。
-beijing_seconds_of_day() {
-	value=$(TZ='UTC-8' date '+%H %M %S' 2>/dev/null) || return 1
+# 北京时间 00:00—06:00 等价于 UTC 16:00—22:00。
+# 直接读取 UTC，避免依赖系统时区或 POSIX TZ 解释差异。
+utc_time_parts() {
+	value=$(date -u '+%H %M %S' 2>/dev/null) || return 1
 	set -- $value
 	[ "$#" -eq 3 ] || return 1
 	case "$1$2$3" in *[!0-9]*) return 1 ;; esac
-	hour=$(printf '%s' "$1" | sed 's/^0*//')
-	minute=$(printf '%s' "$2" | sed 's/^0*//')
-	second=$(printf '%s' "$3" | sed 's/^0*//')
-	[ -n "$hour" ] || hour=0
-	[ -n "$minute" ] || minute=0
-	[ -n "$second" ] || second=0
-	[ "$hour" -le 23 ] && [ "$minute" -le 59 ] && [ "$second" -le 59 ] || return 1
-	printf '%s\n' "$((hour * 3600 + minute * 60 + second))"
+	case "$1" in
+		16) utc_hour=16 ;;
+		17) utc_hour=17 ;;
+		18) utc_hour=18 ;;
+		19) utc_hour=19 ;;
+		20) utc_hour=20 ;;
+		21) utc_hour=21 ;;
+		22) utc_hour=22 ;;
+		*) utc_hour=0 ;;
+	esac
+	utc_minute=$(printf '%s' "$2" | sed 's/^0*//')
+	utc_second=$(printf '%s' "$3" | sed 's/^0*//')
+	[ -n "$utc_minute" ] || utc_minute=0
+	[ -n "$utc_second" ] || utc_second=0
+	[ "$utc_minute" -le 59 ] && [ "$utc_second" -le 59 ] || return 1
 }
 
 is_beijing_night() {
-	seconds=$(beijing_seconds_of_day) || return 1
-	[ "$seconds" -lt 21600 ]
+	utc_time_parts || return 1
+	case "$utc_hour" in 16|17|18|19|20|21) return 0 ;; esac
+	return 1
 }
 
 watchdog_sleep_interval() {
-	seconds=$(beijing_seconds_of_day) || {
-		printf '%s\n' "$INTERVAL"
+	utc_time_parts || {
+		printf '%s\\n' "$INTERVAL"
 		return
 	}
-	if [ "$seconds" -lt 21600 ]; then
-		remaining=$((21600 - seconds))
-		[ "$remaining" -lt 300 ] && printf '%s\n' "$remaining" || printf '300\n'
-	else
-		printf '%s\n' "$INTERVAL"
-	fi
+	case "$utc_hour" in
+		16|17|18|19|20|21)
+			remaining=$(((22 - utc_hour) * 3600 - utc_minute * 60 - utc_second))
+			[ "$remaining" -lt 300 ] && printf '%s\\n' "$remaining" || printf '300\\n'
+			;;
+		*) printf '%s\\n' "$INTERVAL" ;;
+	esac
 }
 
 while :; do
