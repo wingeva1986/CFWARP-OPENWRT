@@ -75,8 +75,14 @@ beijing_seconds_of_day() {
 	set -- $value
 	[ "$#" -eq 3 ] || return 1
 	case "$1$2$3" in *[!0-9]*) return 1 ;; esac
-	[ "$1" -le 23 ] && [ "$2" -le 59 ] && [ "$3" -le 59 ] || return 1
-	printf '%s\n' "$((10#$1 * 3600 + 10#$2 * 60 + 10#$3))"
+	hour=$(printf '%s' "$1" | sed 's/^0*//')
+	minute=$(printf '%s' "$2" | sed 's/^0*//')
+	second=$(printf '%s' "$3" | sed 's/^0*//')
+	[ -n "$hour" ] || hour=0
+	[ -n "$minute" ] || minute=0
+	[ -n "$second" ] || second=0
+	[ "$hour" -le 23 ] && [ "$minute" -le 59 ] && [ "$second" -le 59 ] || return 1
+	printf '%s\n' "$((hour * 3600 + minute * 60 + second))"
 }
 
 is_beijing_night() {
