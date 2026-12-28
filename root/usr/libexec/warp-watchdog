@@ -101,15 +101,15 @@ is_beijing_night() {
 
 watchdog_sleep_interval() {
 	utc_time_parts || {
-		printf '%s\\n' "$INTERVAL"
+		printf '%s\n' "$INTERVAL"
 		return
 	}
 	case "$utc_hour" in
 		16|17|18|19|20|21)
 			remaining=$(((22 - utc_hour) * 3600 - utc_minute * 60 - utc_second))
-			[ "$remaining" -lt 300 ] && printf '%s\\n' "$remaining" || printf '300\\n'
+			[ "$remaining" -lt 300 ] && printf '%s\n' "$remaining" || printf '300\n'
 			;;
-		*) printf '%s\\n' "$INTERVAL" ;;
+		*) printf '%s\n' "$INTERVAL" ;;
 	esac
 }
 
